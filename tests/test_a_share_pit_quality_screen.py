@@ -270,8 +270,15 @@ def _package():
             "adapter_path": S.ADAPTER_PATH,
             "adapter_sha256": S._file_sha256(_ROOT / S.ADAPTER_PATH),
         },
-        "source_contract": {"provider": "fixture", "provider_role": "neutral_pit_source",
-                            "ledger_sha256": _SHA_A},
+        "source_contract": {
+            "provider": "fixture",
+            "provider_role": "neutral_pit_source",
+            "ledger_sha256": _SHA_A,
+            "selected_source_slice_row_set_receipt_sha256": _SHA_B,
+            "annual_anchor_query_complete_scope": "selected_source_slice_as_frozen_by_this_receipt",
+            "foundation_full_ledger_row_set_attested": False,
+            "provider_query_completeness_attested": False,
+        },
         "calendar_contract": {
             "exchange_calendar": "SSE_SZSE_COMMON", "timezone": "Asia/Shanghai",
             "as_of": "2025-05-06", "session_opens": sessions,
@@ -313,6 +320,9 @@ def _phase3_attestation(payload):
         "status": "PASSED",
         "freeze_at": payload["freeze_at"],
         "manifest_sha256": _SHA_A,
+        "selected_source_slice_row_set_receipt_sha256": payload[
+            "source_contract"
+        ]["selected_source_slice_row_set_receipt_sha256"],
         "input_sha256": payload["payload_sha256"],
         "source_slice_sha256": payload["source_contract"]["ledger_sha256"],
         "acceptance_sha256": "c" * 64,
@@ -471,6 +481,20 @@ class TestStrictScreen(unittest.TestCase):
             }
         )
         with self.assertRaisesRegex(S.InputContractError, "does not match input ledger"):
+            S.run_screen(payload, phase3_attestation=attestation)
+
+        attestation = _phase3_attestation(payload)
+        attestation["selected_source_slice_row_set_receipt_sha256"] = _SHA_A
+        attestation["attestation_sha256"] = S.canonical_sha256(
+            {
+                key: value
+                for key, value in attestation.items()
+                if key != "attestation_sha256"
+            }
+        )
+        with self.assertRaisesRegex(
+            S.InputContractError, "row-set receipt does not match input"
+        ):
             S.run_screen(payload, phase3_attestation=attestation)
 
         attestation = _phase3_attestation(payload)

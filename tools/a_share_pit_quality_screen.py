@@ -49,6 +49,7 @@ PHASE3_ATTESTATION_KEYS = {
     "status",
     "freeze_at",
     "manifest_sha256",
+    "selected_source_slice_row_set_receipt_sha256",
     "input_sha256",
     "source_slice_sha256",
     "acceptance_sha256",
@@ -76,6 +77,7 @@ PHASE3_RELEASE_KEYS = {
 PHASE3_RELEASE_ENTRY_KEYS = {
     "freeze_at",
     "manifest_sha256",
+    "selected_source_slice_row_set_receipt_sha256",
     "input_sha256",
     "source_slice_sha256",
     "acceptance_sha256",
@@ -121,7 +123,15 @@ INPUT_KEYS = {
     "universe_contract",
     "companies",
 }
-SOURCE_CONTRACT_KEYS = {"provider", "provider_role", "ledger_sha256"}
+SOURCE_CONTRACT_KEYS = {
+    "provider",
+    "provider_role",
+    "ledger_sha256",
+    "selected_source_slice_row_set_receipt_sha256",
+    "annual_anchor_query_complete_scope",
+    "foundation_full_ledger_row_set_attested",
+    "provider_query_completeness_attested",
+}
 STRATEGY_IDENTITY_KEYS = {
     "upstream_repository",
     "upstream_commit",
@@ -1362,6 +1372,19 @@ def validate_input(
             "source_contract.provider_role must be neutral_pit_source"
         )
     _require_sha256(source.get("ledger_sha256"), "source_contract.ledger_sha256")
+    _require_sha256(
+        source.get("selected_source_slice_row_set_receipt_sha256"),
+        "source_contract.selected_source_slice_row_set_receipt_sha256",
+    )
+    if (
+        source.get("annual_anchor_query_complete_scope")
+        != "selected_source_slice_as_frozen_by_this_receipt"
+        or source.get("foundation_full_ledger_row_set_attested") is not False
+        or source.get("provider_query_completeness_attested") is not False
+    ):
+        raise InputContractError(
+            "source_contract must limit completeness to the frozen selected source slice"
+        )
     identity = _require_mapping(package.get("strategy_identity"), "strategy_identity")
     _validate_allowed_keys(identity, STRATEGY_IDENTITY_KEYS, "strategy_identity")
     actual_fork_commit = _git_head(repository_root)
@@ -2519,6 +2542,7 @@ def _validate_phase3_attestation(
     *,
     input_sha256: str,
     source_ledger_sha256: str,
+    selected_source_slice_row_set_receipt_sha256: str,
     freeze_at: str,
     approved_release: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
@@ -2556,6 +2580,19 @@ def _validate_phase3_attestation(
         "acceptance_sha256",
     ):
         _require_sha256(attestation.get(key), f"phase3_attestation.{key}")
+    if (
+        _require_sha256(
+            attestation.get("selected_source_slice_row_set_receipt_sha256"),
+            "phase3_attestation.selected_source_slice_row_set_receipt_sha256",
+        )
+        != _require_sha256(
+            selected_source_slice_row_set_receipt_sha256,
+            "source_contract.selected_source_slice_row_set_receipt_sha256",
+        )
+    ):
+        raise InputContractError(
+            "phase3_attestation selected source-slice row-set receipt does not match input"
+        )
     for key in PHASE3_ZERO_COUNT_KEYS:
         count = attestation.get(key)
         if isinstance(count, bool) or not isinstance(count, int) or count != 0:
@@ -2614,6 +2651,11 @@ def run_screen(
             phase3_attestation,
             input_sha256=str(package["payload_sha256"]),
             source_ledger_sha256=str(package["source_contract"]["ledger_sha256"]),
+            selected_source_slice_row_set_receipt_sha256=str(
+                package["source_contract"][
+                    "selected_source_slice_row_set_receipt_sha256"
+                ]
+            ),
             freeze_at=str(package["freeze_at"]),
             approved_release=approved_release,
         )
