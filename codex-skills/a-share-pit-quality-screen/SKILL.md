@@ -29,11 +29,13 @@ This is a Codex-only, hand-written wrapper around the canonical
    The annual availability index and calendar receipt only prevent accidental
    omission inside this adapter. Their truth and completeness must be attested
    separately in Phase 3 by a frozen neutral-exporter identity, ledger slice,
-   and immutable input hash. Without that external manifest, the result is not
-   strict PIT and must not enter Phase 4 or any return experiment. Code-identity
-   verification is not data-attestation proof. Until Phase 3 attaches that
-   independent manifest, every output remains
-   `BLOCKED_PENDING_PHASE3_ATTESTATION` with `eligible_for_phase4=false`.
+   immutable input hash, and acceptance report. The adapter accepts only a
+   `PASSED` sidecar that binds those hashes, the same freeze time and five zero
+   violation counts. That exact binding must also appear in the committed,
+   clean `config/a_share_pit_phase3_release.json`; a caller-generated self-hash
+   is not approval. Missing, unapproved, dirty, or invalid evidence blocks
+   without fallback. Test-only execution can never release an artifact.
+   Code-identity verification is not data-attestation proof.
 4. Require sorted full-member and screened-symbol lists with recomputed counts
    and hashes. Companies must exactly equal the screened list, which must be a
    subset of the historical member list. Accept only Shanghai `600/601/603/605`
@@ -52,8 +54,11 @@ This is a Codex-only, hand-written wrapper around the canonical
    session, cannot be published or observable before that date, and same-day
    timestamp evidence cannot precede 15:00; date-only evidence becomes usable
    only at the next frozen session open.
-6. Run `python3 tools/a_share_pit_quality_screen.py --input <bundle> --output <result>`
-   from the locked AI Berkshire fork. The output path must not already exist.
+6. Run `python3 tools/a_share_pit_quality_screen.py --input <bundle>
+   --phase3-attestation <attestation> --output <result>` from the locked AI
+   Berkshire fork. The output path must not already exist. Without the sidecar,
+   output remains `BLOCKED_PENDING_PHASE3_ATTESTATION` and
+   `eligible_for_phase4=false`.
 7. Treat exit code `2` as `BLOCKED`. Do not retry with current data, WebSearch,
    a model, another strategy, or an ASV3 fallback.
 8. Preserve the immutable result and both content hashes before any downstream

@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 
@@ -306,6 +307,39 @@ def _package():
     return _rehash(payload)
 
 
+def _phase3_attestation(payload):
+    attestation = {
+        "schema_version": S.PHASE3_ATTESTATION_SCHEMA,
+        "status": "PASSED",
+        "freeze_at": payload["freeze_at"],
+        "manifest_sha256": _SHA_A,
+        "input_sha256": payload["payload_sha256"],
+        "source_slice_sha256": payload["source_contract"]["ledger_sha256"],
+        "acceptance_sha256": "c" * 64,
+        "timestamp_violation_count": 0,
+        "future_row_count": 0,
+        "historical_identity_mismatch_count": 0,
+        "unquarantined_conflict_count": 0,
+        "double_source_severe_difference_count": 0,
+    }
+    attestation["attestation_sha256"] = S.canonical_sha256(attestation)
+    return attestation
+
+
+def _phase3_release(attestation):
+    entry = {
+        key: attestation[key] for key in S.PHASE3_RELEASE_ENTRY_KEYS
+    }
+    release = {
+        "schema_version": S.PHASE3_RELEASE_SCHEMA,
+        "status": "APPROVED_FOR_PHASE4_SMOKE_ONLY",
+        "strategy_adapter_sha256": S._file_sha256(_ROOT / S.ADAPTER_PATH),
+        "entries": [entry],
+    }
+    release["release_sha256"] = S.canonical_sha256(release)
+    return release
+
+
 class TestStrictScreen(unittest.TestCase):
     def test_strict_pass_is_deterministic_and_unranked(self):
         payload = _package()
@@ -325,6 +359,129 @@ class TestStrictScreen(unittest.TestCase):
         self.assertIs(
             _FORMAL_RUN_SCREEN.__kwdefaults__["require_committed_identity"], True
         )
+
+    def test_valid_phase3_attestation_cannot_release_test_mode(self):
+        payload = _package()
+        first = S.run_screen(
+            payload, phase3_attestation=_phase3_attestation(payload)
+        )
+        second = S.run_screen(
+            copy.deepcopy(payload),
+            phase3_attestation=_phase3_attestation(payload),
+        )
+        self.assertEqual(first, second)
+        self.assertEqual(first["data_attestation_status"], "VALID_TEST_ONLY")
+        self.assertEqual(first["release_status"], "BLOCKED_TEST_ONLY_IDENTITY")
+        self.assertIs(first["eligible_for_phase4"], False)
+
+    def test_formal_mode_without_attestation_remains_blocked(self):
+        payload = _package()
+        with mock.patch.object(S, "_verify_identity_paths_committed"), mock.patch.object(
+            S, "_verify_repository_lineage"
+        ), mock.patch.object(
+            S,
+            "_git_blob_sha256_at",
+            return_value=S._file_sha256(_ROOT / S.ADAPTER_PATH),
+        ), mock.patch.object(S, "_load_phase3_release") as release_loader:
+            result = _FORMAL_RUN_SCREEN(payload)
+        release_loader.assert_not_called()
+        self.assertEqual(
+            result["release_status"], "BLOCKED_PENDING_PHASE3_ATTESTATION"
+        )
+        self.assertIs(result["eligible_for_phase4"], False)
+
+    def test_valid_phase3_attestation_releases_formal_smoke_only(self):
+        payload = _package()
+        attestation = _phase3_attestation(payload)
+        with mock.patch.object(S, "_verify_identity_paths_committed"), mock.patch.object(
+            S, "_verify_repository_lineage"
+        ), mock.patch.object(
+            S, "_load_phase3_release", return_value=_phase3_release(attestation)
+        ), mock.patch.object(
+            S,
+            "_git_blob_sha256_at",
+            return_value=S._file_sha256(_ROOT / S.ADAPTER_PATH),
+        ):
+            result = _FORMAL_RUN_SCREEN(
+                payload, phase3_attestation=attestation
+            )
+        self.assertEqual(result["data_attestation_status"], "PASSED")
+        self.assertEqual(
+            result["release_status"], "RELEASED_FOR_PHASE4_SMOKE_ONLY"
+        )
+        self.assertIs(result["eligible_for_phase4"], True)
+        self.assertEqual(result["phase3_attestation"], attestation)
+
+    def test_unapproved_phase3_attestation_cannot_release_formal_mode(self):
+        payload = _package()
+        attestation = _phase3_attestation(payload)
+        other = copy.deepcopy(attestation)
+        other["acceptance_sha256"] = "d" * 64
+        other["attestation_sha256"] = S.canonical_sha256(
+            {
+                key: value
+                for key, value in other.items()
+                if key != "attestation_sha256"
+            }
+        )
+        with mock.patch.object(S, "_verify_identity_paths_committed"), mock.patch.object(
+            S, "_verify_repository_lineage"
+        ), mock.patch.object(
+            S, "_load_phase3_release", return_value=_phase3_release(other)
+        ), mock.patch.object(
+            S,
+            "_git_blob_sha256_at",
+            return_value=S._file_sha256(_ROOT / S.ADAPTER_PATH),
+        ), self.assertRaisesRegex(S.InputContractError, "not in the committed"):
+            _FORMAL_RUN_SCREEN(payload, phase3_attestation=attestation)
+
+    def test_phase3_attestation_is_hash_bound_and_fail_closed(self):
+        payload = _package()
+        attestation = _phase3_attestation(payload)
+        attestation["future_row_count"] = 1
+        attestation["attestation_sha256"] = S.canonical_sha256(
+            {
+                key: value
+                for key, value in attestation.items()
+                if key != "attestation_sha256"
+            }
+        )
+        with self.assertRaisesRegex(S.InputContractError, "must be integer zero"):
+            S.run_screen(payload, phase3_attestation=attestation)
+
+        attestation = _phase3_attestation(payload)
+        attestation["input_sha256"] = _SHA_B
+        attestation["attestation_sha256"] = S.canonical_sha256(
+            {
+                key: value
+                for key, value in attestation.items()
+                if key != "attestation_sha256"
+            }
+        )
+        with self.assertRaisesRegex(S.InputContractError, "does not match input"):
+            S.run_screen(payload, phase3_attestation=attestation)
+
+        attestation = _phase3_attestation(payload)
+        attestation["source_slice_sha256"] = _SHA_B
+        attestation["attestation_sha256"] = S.canonical_sha256(
+            {
+                key: value
+                for key, value in attestation.items()
+                if key != "attestation_sha256"
+            }
+        )
+        with self.assertRaisesRegex(S.InputContractError, "does not match input ledger"):
+            S.run_screen(payload, phase3_attestation=attestation)
+
+        attestation = _phase3_attestation(payload)
+        attestation["attestation_sha256"] = _SHA_B
+        with self.assertRaisesRegex(S.InputContractError, "canonical content"):
+            S.run_screen(payload, phase3_attestation=attestation)
+
+        attestation = _phase3_attestation(payload)
+        attestation["status"] = "BLOCKED"
+        with self.assertRaisesRegex(S.InputContractError, "status must be PASSED"):
+            S.run_screen(payload, phase3_attestation=attestation)
 
     def test_missing_required_window_is_unknown(self):
         payload = _package()

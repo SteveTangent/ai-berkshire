@@ -27,9 +27,12 @@ from typing import Any, Iterable, Mapping, Sequence
 
 
 INPUT_SCHEMA = "AsharePITQualityScreenInput.v1"
-OUTPUT_SCHEMA = "AsharePITQualityScreenResult.v1"
-TEST_OUTPUT_SCHEMA = "AsharePITQualityScreenTestResult.v1"
-TOOL_VERSION = "ai-berkshire.a-share-pit-quality-screen.1"
+OUTPUT_SCHEMA = "AsharePITQualityScreenResult.v2"
+TEST_OUTPUT_SCHEMA = "AsharePITQualityScreenTestResult.v2"
+PHASE3_ATTESTATION_SCHEMA = "AsharePITPhase3Attestation.v1"
+PHASE3_RELEASE_SCHEMA = "AsharePITPhase3Release.v1"
+PHASE3_RELEASE_PATH = "config/a_share_pit_phase3_release.json"
+TOOL_VERSION = "ai-berkshire.a-share-pit-quality-screen.2"
 CANONICAL_WORKFLOW = "skills/quality-screen.md"
 ADAPTER_PATH = "tools/a_share_pit_quality_screen.py"
 CANONICAL_WORKFLOW_SHA256 = "8f1b5539ffaaf512f2dc73a714c1aa0d31ae58c2f598ba15f86990bca3f11a40"
@@ -41,6 +44,43 @@ APPROVED_FORK_ORIGIN_URLS = {
     "ssh://git@github.com/SteveTangent/ai-berkshire.git",
 }
 ALLOWED_STATUSES = ("PASS_STRICT", "REVIEW_EXEMPT", "REJECT", "UNKNOWN")
+PHASE3_ATTESTATION_KEYS = {
+    "schema_version",
+    "status",
+    "freeze_at",
+    "manifest_sha256",
+    "input_sha256",
+    "source_slice_sha256",
+    "acceptance_sha256",
+    "timestamp_violation_count",
+    "future_row_count",
+    "historical_identity_mismatch_count",
+    "unquarantined_conflict_count",
+    "double_source_severe_difference_count",
+    "attestation_sha256",
+}
+PHASE3_ZERO_COUNT_KEYS = (
+    "timestamp_violation_count",
+    "future_row_count",
+    "historical_identity_mismatch_count",
+    "unquarantined_conflict_count",
+    "double_source_severe_difference_count",
+)
+PHASE3_RELEASE_KEYS = {
+    "schema_version",
+    "status",
+    "strategy_adapter_sha256",
+    "entries",
+    "release_sha256",
+}
+PHASE3_RELEASE_ENTRY_KEYS = {
+    "freeze_at",
+    "manifest_sha256",
+    "input_sha256",
+    "source_slice_sha256",
+    "acceptance_sha256",
+    "attestation_sha256",
+}
 FORBIDDEN_STRATEGY_KEYS = {
     "strategy_rank",
     "rank",
@@ -295,31 +335,54 @@ def _git_head(repository_root: Path) -> str:
     return _require_git_commit(completed.stdout.strip(), "fork HEAD")
 
 
-def _git_blob_sha256(repository_root: Path, repository_path: str) -> str:
+def _git_blob_sha256_at(
+    repository_root: Path, commit: str, repository_path: str
+) -> str:
     try:
         completed = subprocess.run(
-            ["git", "show", f"HEAD:{repository_path}"],
+            ["git", "show", f"{commit}:{repository_path}"],
             cwd=repository_root,
             check=True,
             capture_output=True,
         )
     except (OSError, subprocess.CalledProcessError) as exc:
         raise InputContractError(
-            f"required identity path is not committed at HEAD: {repository_path}"
+            f"required identity path is not committed at {commit}: {repository_path}"
         ) from exc
     return hashlib.sha256(completed.stdout).hexdigest()
 
 
-def _verify_identity_paths_committed(repository_root: Path) -> None:
-    identity_paths = (CANONICAL_WORKFLOW, ADAPTER_PATH)
-    for repository_path in identity_paths:
-        working_path = repository_root / repository_path
-        if not working_path.is_file() or _file_sha256(working_path) != _git_blob_sha256(
-            repository_root, repository_path
-        ):
-            raise InputContractError(
-                f"identity path differs from committed HEAD: {repository_path}"
-            )
+def _git_blob_sha256(repository_root: Path, repository_path: str) -> str:
+    return _git_blob_sha256_at(repository_root, "HEAD", repository_path)
+
+
+def _git_commit_is_ancestor(
+    repository_root: Path, ancestor: str, descendant: str
+) -> bool:
+    try:
+        subprocess.run(
+            ["git", "merge-base", "--is-ancestor", ancestor, descendant],
+            cwd=repository_root,
+            check=True,
+            capture_output=True,
+        )
+    except subprocess.CalledProcessError as exc:
+        if exc.returncode == 1:
+            return False
+        raise InputContractError("cannot verify fork commit ancestry") from exc
+    except OSError as exc:
+        raise InputContractError("cannot verify fork commit ancestry") from exc
+    return True
+
+
+def _verify_committed_path(repository_root: Path, repository_path: str) -> None:
+    working_path = repository_root / repository_path
+    if not working_path.is_file() or _file_sha256(working_path) != _git_blob_sha256(
+        repository_root, repository_path
+    ):
+        raise InputContractError(
+            f"identity path differs from committed HEAD: {repository_path}"
+        )
     try:
         completed = subprocess.run(
             [
@@ -328,7 +391,7 @@ def _verify_identity_paths_committed(repository_root: Path) -> None:
                 "--porcelain=v1",
                 "--untracked-files=all",
                 "--",
-                *identity_paths,
+                repository_path,
             ],
             cwd=repository_root,
             check=True,
@@ -336,9 +399,16 @@ def _verify_identity_paths_committed(repository_root: Path) -> None:
             text=True,
         )
     except (OSError, subprocess.CalledProcessError) as exc:
-        raise InputContractError("cannot verify committed identity paths") from exc
+        raise InputContractError("cannot verify committed identity path") from exc
     if completed.stdout.strip():
-        raise InputContractError("workflow and adapter identity paths must be clean at HEAD")
+        raise InputContractError(
+            f"identity path is dirty or untracked: {repository_path}"
+        )
+
+
+def _verify_identity_paths_committed(repository_root: Path) -> None:
+    for repository_path in (CANONICAL_WORKFLOW, ADAPTER_PATH):
+        _verify_committed_path(repository_root, repository_path)
 
 
 def _verify_repository_lineage(
@@ -1262,7 +1332,12 @@ def _validate_lineage(facts: Sequence[Mapping[str, Any]], symbol: str) -> None:
                     )
 
 
-def validate_input(payload: Any, *, repository_root: Path) -> dict[str, Any]:
+def validate_input(
+    payload: Any,
+    *,
+    repository_root: Path,
+    allow_uncommitted_adapter: bool = False,
+) -> dict[str, Any]:
     package = _require_mapping(payload, "input")
     _validate_allowed_keys(package, INPUT_KEYS, "input")
     if package.get("schema_version") != INPUT_SCHEMA:
@@ -1294,6 +1369,24 @@ def validate_input(payload: Any, *, repository_root: Path) -> dict[str, Any]:
     if not adapter_path.is_file():
         raise InputContractError(f"A-share adapter missing: {adapter_path}")
     actual_adapter_sha256 = _file_sha256(adapter_path)
+    claimed_fork_commit = _require_git_commit(
+        identity.get("fork_commit"), "strategy_identity.fork_commit"
+    )
+    claimed_adapter_matches = bool(
+        (
+            allow_uncommitted_adapter
+            and claimed_fork_commit == actual_fork_commit
+        )
+        or (
+            _git_commit_is_ancestor(
+                repository_root, claimed_fork_commit, actual_fork_commit
+            )
+            and _git_blob_sha256_at(
+                repository_root, claimed_fork_commit, ADAPTER_PATH
+            )
+            == actual_adapter_sha256
+        )
+    )
     if (
         identity.get("upstream_repository") != "https://github.com/xbtlin/ai-berkshire.git"
         or _require_git_commit(
@@ -1301,8 +1394,7 @@ def validate_input(payload: Any, *, repository_root: Path) -> dict[str, Any]:
         )
         != LOCKED_UPSTREAM_COMMIT
         or identity.get("fork_repository") != APPROVED_FORK_REPOSITORY
-        or _require_git_commit(identity.get("fork_commit"), "strategy_identity.fork_commit")
-        != actual_fork_commit
+        or not claimed_adapter_matches
         or identity.get("workflow_path") != CANONICAL_WORKFLOW
         or _require_sha256(
             identity.get("workflow_sha256"), "strategy_identity.workflow_sha256"
@@ -1315,7 +1407,7 @@ def validate_input(payload: Any, *, repository_root: Path) -> dict[str, Any]:
         != actual_adapter_sha256
     ):
         raise InputContractError(
-            "strategy_identity does not match the locked upstream, approved fork HEAD, workflow, and adapter"
+            "strategy_identity does not match the locked upstream, approved fork lineage, workflow, and adapter"
         )
     universe = _require_mapping(package.get("universe_contract"), "universe_contract")
     _validate_allowed_keys(universe, UNIVERSE_CONTRACT_KEYS, "universe_contract")
@@ -2362,11 +2454,140 @@ def evaluate_company(company: Mapping[str, Any], *, freeze_at: datetime) -> dict
     }
 
 
+def _load_phase3_release(repository_root: Path) -> dict[str, Any]:
+    _verify_committed_path(repository_root, PHASE3_RELEASE_PATH)
+    try:
+        with (repository_root / PHASE3_RELEASE_PATH).open(
+            "r", encoding="utf-8"
+        ) as handle:
+            release = _require_mapping(json.load(handle), "phase3_release")
+    except (OSError, json.JSONDecodeError) as exc:
+        raise InputContractError("cannot read committed Phase 3 release") from exc
+    _validate_allowed_keys(release, PHASE3_RELEASE_KEYS, "phase3_release")
+    if release.get("schema_version") != PHASE3_RELEASE_SCHEMA:
+        raise InputContractError(
+            f"phase3_release.schema_version must be {PHASE3_RELEASE_SCHEMA}"
+        )
+    if release.get("status") != "APPROVED_FOR_PHASE4_SMOKE_ONLY":
+        raise InputContractError(
+            "phase3_release.status must be APPROVED_FOR_PHASE4_SMOKE_ONLY"
+        )
+    if (
+        _require_sha256(
+            release.get("strategy_adapter_sha256"),
+            "phase3_release.strategy_adapter_sha256",
+        )
+        != _file_sha256(repository_root / ADAPTER_PATH)
+    ):
+        raise InputContractError("phase3_release does not bind the active adapter")
+    entries_value = release.get("entries")
+    if not isinstance(entries_value, list) or not entries_value:
+        raise InputContractError("phase3_release.entries must be a non-empty array")
+    entries: list[dict[str, Any]] = []
+    for index, value in enumerate(entries_value):
+        entry = _require_mapping(value, f"phase3_release.entries[{index}]")
+        _validate_allowed_keys(
+            entry,
+            PHASE3_RELEASE_ENTRY_KEYS,
+            f"phase3_release.entries[{index}]",
+        )
+        _aware_datetime(entry.get("freeze_at"), f"phase3_release.entries[{index}].freeze_at")
+        for key in PHASE3_RELEASE_ENTRY_KEYS - {"freeze_at"}:
+            _require_sha256(
+                entry.get(key), f"phase3_release.entries[{index}].{key}"
+            )
+        entries.append(entry)
+    freeze_times = [str(entry["freeze_at"]) for entry in entries]
+    if freeze_times != sorted(set(freeze_times)):
+        raise InputContractError(
+            "phase3_release.entries must be sorted by unique freeze_at"
+        )
+    supplied_hash = _require_sha256(
+        release.get("release_sha256"), "phase3_release.release_sha256"
+    )
+    if supplied_hash != canonical_sha256(
+        {key: value for key, value in release.items() if key != "release_sha256"}
+    ):
+        raise InputContractError(
+            "phase3_release.release_sha256 does not match canonical content"
+        )
+    return {**release, "entries": entries}
+
+
+def _validate_phase3_attestation(
+    value: Any,
+    *,
+    input_sha256: str,
+    source_ledger_sha256: str,
+    freeze_at: str,
+    approved_release: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    attestation = _require_mapping(value, "phase3_attestation")
+    _validate_allowed_keys(
+        attestation, PHASE3_ATTESTATION_KEYS, "phase3_attestation"
+    )
+    if attestation.get("schema_version") != PHASE3_ATTESTATION_SCHEMA:
+        raise InputContractError(
+            f"phase3_attestation.schema_version must be {PHASE3_ATTESTATION_SCHEMA}"
+        )
+    if attestation.get("status") != "PASSED":
+        raise InputContractError("phase3_attestation.status must be PASSED")
+    if str(attestation.get("freeze_at") or "") != freeze_at:
+        raise InputContractError("phase3_attestation.freeze_at does not match input")
+    if (
+        _require_sha256(
+            attestation.get("input_sha256"), "phase3_attestation.input_sha256"
+        )
+        != input_sha256
+    ):
+        raise InputContractError("phase3_attestation.input_sha256 does not match input")
+    if (
+        _require_sha256(
+            attestation.get("source_slice_sha256"),
+            "phase3_attestation.source_slice_sha256",
+        )
+        != _require_sha256(source_ledger_sha256, "source_contract.ledger_sha256")
+    ):
+        raise InputContractError(
+            "phase3_attestation.source_slice_sha256 does not match input ledger"
+        )
+    for key in (
+        "manifest_sha256",
+        "acceptance_sha256",
+    ):
+        _require_sha256(attestation.get(key), f"phase3_attestation.{key}")
+    for key in PHASE3_ZERO_COUNT_KEYS:
+        count = attestation.get(key)
+        if isinstance(count, bool) or not isinstance(count, int) or count != 0:
+            raise InputContractError(f"phase3_attestation.{key} must be integer zero")
+    supplied_hash = _require_sha256(
+        attestation.get("attestation_sha256"),
+        "phase3_attestation.attestation_sha256",
+    )
+    canonical = canonical_sha256(
+        {key: item for key, item in attestation.items() if key != "attestation_sha256"}
+    )
+    if supplied_hash != canonical:
+        raise InputContractError(
+            "phase3_attestation.attestation_sha256 does not match canonical content"
+        )
+    if approved_release is not None:
+        approved_entry = {
+            key: attestation[key] for key in PHASE3_RELEASE_ENTRY_KEYS
+        }
+        if approved_entry not in approved_release["entries"]:
+            raise InputContractError(
+                "phase3_attestation is not in the committed Phase 3 release"
+            )
+    return dict(attestation)
+
+
 def run_screen(
     payload: Any,
     *,
     repository_root: Path | None = None,
     require_committed_identity: bool = True,
+    phase3_attestation: Any | None = None,
 ) -> dict[str, Any]:
     root = repository_root or Path(__file__).resolve().parents[1]
     if require_committed_identity:
@@ -2378,7 +2599,27 @@ def run_screen(
     workflow_sha256 = _file_sha256(workflow_path)
     if workflow_sha256 != CANONICAL_WORKFLOW_SHA256:
         raise InputContractError("canonical quality-screen workflow drifted from the locked identity")
-    package = validate_input(payload, repository_root=root)
+    package = validate_input(
+        payload,
+        repository_root=root,
+        allow_uncommitted_adapter=not require_committed_identity,
+    )
+    approved_release = (
+        _load_phase3_release(root)
+        if require_committed_identity and phase3_attestation is not None
+        else None
+    )
+    validated_attestation = (
+        _validate_phase3_attestation(
+            phase3_attestation,
+            input_sha256=str(package["payload_sha256"]),
+            source_ledger_sha256=str(package["source_contract"]["ledger_sha256"]),
+            freeze_at=str(package["freeze_at"]),
+            approved_release=approved_release,
+        )
+        if phase3_attestation is not None
+        else None
+    )
     results = sorted(
         (
             evaluate_company(company, freeze_at=package["freeze_at_value"])
@@ -2399,6 +2640,7 @@ def run_screen(
             "companies_validated",
         }
     }
+    formally_released = bool(require_committed_identity and validated_attestation)
     output: dict[str, Any] = {
         "schema_version": (
             OUTPUT_SCHEMA if require_committed_identity else TEST_OUTPUT_SCHEMA
@@ -2406,9 +2648,21 @@ def run_screen(
         "artifact_class": (
             "FORMAL" if require_committed_identity else "TEST_ONLY"
         ),
-        "data_attestation_status": "EXTERNAL_PHASE3_REQUIRED",
-        "release_status": "BLOCKED_PENDING_PHASE3_ATTESTATION",
-        "eligible_for_phase4": False,
+        "data_attestation_status": (
+            "PASSED"
+            if formally_released
+            else "VALID_TEST_ONLY"
+            if validated_attestation
+            else "EXTERNAL_PHASE3_REQUIRED"
+        ),
+        "release_status": (
+            "RELEASED_FOR_PHASE4_SMOKE_ONLY"
+            if formally_released
+            else "BLOCKED_TEST_ONLY_IDENTITY"
+            if validated_attestation
+            else "BLOCKED_PENDING_PHASE3_ATTESTATION"
+        ),
+        "eligible_for_phase4": formally_released,
         "tool_version": TOOL_VERSION,
         "freeze_at": str(package["freeze_at"]),
         "market": package["market"],
@@ -2426,6 +2680,15 @@ def run_screen(
         "calendar_contract": clean_input["calendar_contract"],
         "universe_contract": clean_input["universe_contract"],
         "source_contract": clean_input["source_contract"],
+        "phase3_attestation": validated_attestation,
+        "phase3_release": (
+            {
+                "path": PHASE3_RELEASE_PATH,
+                "release_sha256": approved_release["release_sha256"],
+            }
+            if formally_released and approved_release
+            else None
+        ),
         "summary": {"company_count": len(results), "status_counts": counts},
         "results": results,
     }
@@ -2469,6 +2732,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--phase3-attestation", type=Path)
     args = parser.parse_args(argv)
     try:
         if args.output.exists():
@@ -2476,7 +2740,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"output already exists; refusing evaluation: {args.output}"
             )
         result = run_screen(
-            _load_json(args.input), require_committed_identity=True
+            _load_json(args.input),
+            require_committed_identity=True,
+            phase3_attestation=(
+                _load_json(args.phase3_attestation)
+                if args.phase3_attestation is not None
+                else None
+            ),
         )
         _write_json(args.output, result)
     except (OSError, json.JSONDecodeError, InputContractError) as exc:
