@@ -1052,7 +1052,13 @@ def _validate_security_master_record(
     if not str(record.get("name") or "").strip():
         raise InputContractError(f"{label}.name must be non-empty")
     company_type = str(record.get("company_type") or "")
-    if company_type not in {"industrial", "bank", "insurance", "other_financial"}:
+    if company_type not in {
+        "industrial",
+        "bank",
+        "insurance",
+        "other_financial",
+        "unknown",
+    }:
         raise InputContractError(f"{label}.company_type is invalid")
     listing_date = _calendar_date(record.get("listing_date"), f"{label}.listing_date")
     if listing_date > freeze_at.date():
@@ -1847,6 +1853,16 @@ def _interest_check(
     *,
     required_annual_year: int,
 ) -> dict[str, Any]:
+    if company_type == "unknown":
+        return _check(
+            3,
+            "interest_coverage",
+            status="UNKNOWN",
+            value=None,
+            unit="times",
+            threshold=">=2",
+            reason="company statement type is unavailable at the freeze time",
+        )
     if company_type in FINANCIAL_INTEREST_NA:
         return _check(
             3,

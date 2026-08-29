@@ -803,6 +803,26 @@ class TestStrictScreen(unittest.TestCase):
         self.assertEqual(result["results"][0]["status"], "UNKNOWN")
         self.assertEqual(result["data_attestation_status"], "EXTERNAL_PHASE3_REQUIRED")
 
+    def test_new_listing_without_pit_statement_type_is_unknown(self):
+        payload = _package()
+        company = payload["companies"][0]
+        company["security_master_record"]["company_type"] = "unknown"
+        company["annual_period_anchor"].update(
+            {
+                "query_complete": False,
+                "required_annual_period_at_freeze": None,
+                "available_annual_periods": [],
+                "row_count": 0,
+            }
+        )
+        company["facts"] = []
+        result = S.run_screen(_rehash(payload))
+        self.assertEqual(result["results"][0]["status"], "UNKNOWN")
+        self.assertIn(
+            "statement type is unavailable",
+            result["results"][0]["checks"][2]["reason"],
+        )
+
     def test_formula_roe_fallback_is_forbidden(self):
         payload = _package()
         company = payload["companies"][0]
