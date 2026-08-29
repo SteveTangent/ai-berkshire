@@ -1,23 +1,23 @@
 {
   "entries": [
     {
-      "acceptance_sha256": "15d5be7488f64636ceb17bd00bd1e8a7be94f3f6df13677db85486857295b71f",
-      "attestation_sha256": "80260523a3eda28e90daaa46c69736a769b0fdd86974e4c531f5bd5713084aaf",
+      "acceptance_sha256": "2be8464b7340cd7c65f2613f075eeabacafa7b6afc70cc0c4f9a4eea61a33cc8",
+      "attestation_sha256": "9dbd92c9ebae09b39b26126002dd524b0ba5ba836c2160210d4837c98ed50fca",
       "freeze_at": "2020-03-23T15:30:00+08:00",
-      "input_sha256": "159d423025cfbf77e250b1d7d7249a5bf8b8e1e21e76896b1f50cc4a886a71ab",
+      "input_sha256": "f73d3cb756d10fc86079d23c663424b8e70f13626b46488fffa1c3292aff14ba",
       "manifest_sha256": "fb52a0db4534891f8b0ebdde0a7bb3516814791d24d70fe811803ef382373125",
-      "source_slice_sha256": "2bd0258879fa4900200a56d221be906482d75eff825006300621fc05901da4f8"
+      "source_slice_sha256": "9880169be2f91e27f896bf25fd6ed6d10a7836921fbe86c11e651590b39c01c2"
     },
     {
-      "acceptance_sha256": "15d5be7488f64636ceb17bd00bd1e8a7be94f3f6df13677db85486857295b71f",
-      "attestation_sha256": "c22095e3138b485c979923d5c9ec7cc5da61fc5ca54676f286c2ef7d72472460",
+      "acceptance_sha256": "2be8464b7340cd7c65f2613f075eeabacafa7b6afc70cc0c4f9a4eea61a33cc8",
+      "attestation_sha256": "0287ce4478ce751bc030e28479e0a288324db71414c285ca5d3643d39bdda47f",
       "freeze_at": "2026-08-14T15:30:00+08:00",
-      "input_sha256": "8b2650b83cccb56ad94a3f3979c6446a0c67344a80d80fb328bee5fc436eae05",
+      "input_sha256": "c972c3be3dd7006e492cd51efa6964673e75a3ce339af1e728e48ba1cc44186c",
       "manifest_sha256": "fb52a0db4534891f8b0ebdde0a7bb3516814791d24d70fe811803ef382373125",
-      "source_slice_sha256": "880d50d0d0c0fc42caed88f8d7e0448182f04289919059a6b113455fc5ec6d30"
+      "source_slice_sha256": "6840ebe3a80bf35760eb766169aa6cc10a6dbc2300f77f8d472d5a2d17833844"
     }
   ],
-  "release_sha256": "f5c75ad5224c0dcc315879c3651d2e9e96439f97b03949512a55eeb604181871",
+  "release_sha256": "8ef60a374eb44d42af125c386087fbf54adf15ee53aabed968f42af4aed33284",
   "schema_version": "AsharePITPhase3Release.v1",
   "status": "APPROVED_FOR_PHASE4_SMOKE_ONLY",
   "strategy_adapter_sha256": "052c9dae699c314cd579feaec01575de907b2bce39523992583fe34f8f3f3d43"
