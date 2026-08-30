@@ -32,6 +32,7 @@ TEST_OUTPUT_SCHEMA = "AsharePITQualityScreenTestResult.v2"
 PHASE3_ATTESTATION_SCHEMA = "AsharePITPhase3Attestation.v1"
 PHASE3_RELEASE_SCHEMA = "AsharePITPhase3Release.v1"
 PHASE3_RELEASE_PATH = "config/a_share_pit_phase3_release.json"
+PHASE5_RELEASE_PATH = "config/a_share_pit_phase5_release.json"
 TOOL_VERSION = "ai-berkshire.a-share-pit-quality-screen.2"
 CANONICAL_WORKFLOW = "skills/quality-screen.md"
 ADAPTER_PATH = "tools/a_share_pit_quality_screen.py"
@@ -1727,7 +1728,7 @@ def _check(
     value: Decimal | None,
     unit: str,
     threshold: str,
-    periods: Sequence[int] = (),
+    periods: Sequence[int | str] = (),
     reason: str,
 ) -> dict[str, Any]:
     return {
@@ -2493,10 +2494,18 @@ def evaluate_company(company: Mapping[str, Any], *, freeze_at: datetime) -> dict
     }
 
 
-def _load_phase3_release(repository_root: Path) -> dict[str, Any]:
-    _verify_committed_path(repository_root, PHASE3_RELEASE_PATH)
+def _load_phase3_release(
+    repository_root: Path, release_path: str = PHASE3_RELEASE_PATH
+) -> dict[str, Any]:
+    allowed_releases = {
+        PHASE3_RELEASE_PATH: "APPROVED_FOR_PHASE4_SMOKE_ONLY",
+        PHASE5_RELEASE_PATH: "APPROVED_FOR_PHASE5_CANDIDATE_STUDY",
+    }
+    if release_path not in allowed_releases:
+        raise InputContractError("unapproved data release path")
+    _verify_committed_path(repository_root, release_path)
     try:
-        with (repository_root / PHASE3_RELEASE_PATH).open(
+        with (repository_root / release_path).open(
             "r", encoding="utf-8"
         ) as handle:
             release = _require_mapping(json.load(handle), "phase3_release")
@@ -2507,9 +2516,9 @@ def _load_phase3_release(repository_root: Path) -> dict[str, Any]:
         raise InputContractError(
             f"phase3_release.schema_version must be {PHASE3_RELEASE_SCHEMA}"
         )
-    if release.get("status") != "APPROVED_FOR_PHASE4_SMOKE_ONLY":
+    if release.get("status") != allowed_releases[release_path]:
         raise InputContractError(
-            "phase3_release.status must be APPROVED_FOR_PHASE4_SMOKE_ONLY"
+            "data release status does not authorize this experiment purpose"
         )
     if (
         _require_sha256(
@@ -2641,6 +2650,7 @@ def run_screen(
     repository_root: Path | None = None,
     require_committed_identity: bool = True,
     phase3_attestation: Any | None = None,
+    release_path: str = PHASE3_RELEASE_PATH,
 ) -> dict[str, Any]:
     root = repository_root or Path(__file__).resolve().parents[1]
     if require_committed_identity:
@@ -2658,7 +2668,7 @@ def run_screen(
         allow_uncommitted_adapter=not require_committed_identity,
     )
     approved_release = (
-        _load_phase3_release(root)
+        _load_phase3_release(root, release_path)
         if require_committed_identity and phase3_attestation is not None
         else None
     )
@@ -2714,6 +2724,9 @@ def run_screen(
             else "EXTERNAL_PHASE3_REQUIRED"
         ),
         "release_status": (
+            "RELEASED_FOR_PHASE5_CANDIDATE_STUDY"
+            if formally_released and release_path == PHASE5_RELEASE_PATH
+            else
             "RELEASED_FOR_PHASE4_SMOKE_ONLY"
             if formally_released
             else "BLOCKED_TEST_ONLY_IDENTITY"
@@ -2741,7 +2754,7 @@ def run_screen(
         "phase3_attestation": validated_attestation,
         "phase3_release": (
             {
-                "path": PHASE3_RELEASE_PATH,
+                "path": release_path,
                 "release_sha256": approved_release["release_sha256"],
             }
             if formally_released and approved_release
@@ -2750,6 +2763,8 @@ def run_screen(
         "summary": {"company_count": len(results), "status_counts": counts},
         "results": results,
     }
+    if release_path == PHASE5_RELEASE_PATH:
+        output["eligible_for_phase5"] = formally_released
     output["output_sha256"] = canonical_sha256(output)
     return output
 

@@ -170,12 +170,12 @@ def reduce_screen_result(result: Mapping[str, Any], policy: Mapping[str, Any]) -
     }
 
 
-def run_reducer(payload: Any, attestation: Any, *, repository_root: Path | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+def run_reducer(payload: Any, attestation: Any, *, repository_root: Path | None = None, release_path: str = screen.PHASE3_RELEASE_PATH) -> tuple[dict[str, Any], dict[str, Any]]:
     root = repository_root or Path(__file__).resolve().parents[1]
     for path in (TOOL_PATH, POLICY_PATH, DESIGN_PATH):
         screen._verify_committed_path(root, path)
     policy = validate_policy(screen._load_json(root / POLICY_PATH))
-    upstream = screen.run_screen(payload, repository_root=root, phase3_attestation=attestation)
+    upstream = screen.run_screen(payload, repository_root=root, phase3_attestation=attestation, release_path=release_path)
     reduced = reduce_screen_result(upstream, policy)
     reduced["artifact_class"] = "FORMAL"
     reduced["release_status"] = upstream["release_status"]
