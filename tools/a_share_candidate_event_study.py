@@ -260,6 +260,27 @@ def _cash_precision_decision(raw: dict[str, Any], issuer: dict[str, Any], policy
     return audit
 
 
+def _reference_null_applicability(item: dict[str, Any]) -> dict[str, Any] | None:
+    keys = ("reference_cash_div_tax", "reference_stk_div")
+    if not any(key in item and item[key] is None for key in keys):
+        return None
+    detail = f"{item.get('ts_code')}:{item.get('ex_date')}"
+    _need(all(key in item and item[key] is None for key in keys)
+          and item.get("reference_basis") == "NOT_APPLICABLE_ANNOUNCEMENT_EXPLICITLY_NON_DIFFERENTIAL",
+          "REFERENCE_NULL_NOT_APPLICABLE_UNPROVEN", f"{detail}:paired nulls and explicit non-differential basis required")
+    field_evidence = item.get("field_evidence")
+    evidence = field_evidence.get("reference_basis") if isinstance(field_evidence, dict) else None
+    _need(isinstance(evidence, dict), "REFERENCE_NULL_NOT_APPLICABLE_UNPROVEN", f"{detail}:reference basis evidence missing")
+    assert isinstance(evidence, dict)
+    pages, basis = evidence.get("pages"), evidence.get("basis")
+    _need(_sha(item.get("source_sha256")) and evidence.get("source_sha256") == item["source_sha256"]
+          and isinstance(pages, list) and bool(pages) and all(type(page) is int and page > 0 for page in pages)
+          and isinstance(basis, str) and bool(basis.strip()) and evidence.get("method") == "original_announcement_reading",
+          "REFERENCE_NULL_NOT_APPLICABLE_UNPROVEN", f"{detail}:same-source announcement, pages, basis and method required")
+    return {"status": item["reference_basis"], "calculation_source": "raw_actual_cash_and_stock_distribution",
+            "issuer_reference_cash_div_tax": None, "issuer_reference_stk_div": None, "evidence": evidence}
+
+
 def _approved_action_facts(payload: dict[str, Any], protocol: dict[str, Any], symbols: set[str]
                            ) -> tuple[dict[str, dict[str, dict[str, Any]]], dict[str, Any]]:
     try:
@@ -302,9 +323,10 @@ def _approved_action_facts(payload: dict[str, Any], protocol: dict[str, Any], sy
                 else:
                     _need(_number(raw[key], f"raw:{key}") == value,
                           "CORPORATE_ACTION_EVIDENCE_RAW_MISMATCH", f"{symbol}:{ex_day}:{key}")
-            for key in ("reference_cash_div_tax", "reference_stk_div"):
-                if key in item:
-                    _number(item[key], f"action evidence:{key}")
+            if _reference_null_applicability(item) is None:
+                for key in ("reference_cash_div_tax", "reference_stk_div"):
+                    if key in item:
+                        _number(item[key], f"action evidence:{key}")
             if "bonus_share_taxable_value_per_share" in item:
                 _number(item["bonus_share_taxable_value_per_share"], "bonus_share_taxable_value_per_share", positive=True)
             for key in ("share_premium_capital_reserve_non_taxable", "holding_period_inherits_original"):
@@ -563,13 +585,18 @@ def _actions(security: dict[str, Any], symbol: str, entry: str, exit_day: str,
             _day(list_day, "dividend.div_listdate")
             assert isinstance(list_day, str)
             _need(list_day >= ex_day, "INVALID_CORPORATE_ACTION_DATES", symbol)
+        reference_applicability = _reference_null_applicability(proof)
+        reference_cash = raw_cash if reference_applicability else proof.get("reference_cash_div_tax", raw_cash)
+        reference_stock = values["stk_div"] if reference_applicability else proof.get("reference_stk_div", values["stk_div"])
         action = {**values, "record_date": record, "ex_date": ex_day,
                   "pay_date": pay_day, "div_listdate": list_day,
                   "ts_code": symbol, "evidence": proof,
                   "precision_adjustment": precision_adjustment,
-                  "reference_cash_div_tax": _number(proof.get("reference_cash_div_tax", raw_cash), "reference_cash_div_tax"),
-                  "reference_stk_div": _number(proof.get("reference_stk_div", values["stk_div"]), "reference_stk_div"),
+                  "reference_cash_div_tax": _number(reference_cash, "reference_cash_div_tax"),
+                  "reference_stk_div": _number(reference_stock, "reference_stk_div"),
                   "not_applicable_components": not_applicable_components}
+        if reference_applicability is not None:
+            action["reference_applicability"] = reference_applicability
         _need(ex_day not in by_ex or by_ex[ex_day] == action,
               "CONFLICTING_CORPORATE_ACTION", f"{symbol}:{ex_day}")
         by_ex[ex_day] = action
@@ -732,7 +759,9 @@ def _settle_actions(actions: list[dict[str, Any]], entry: str, exit_day: str, sh
                         "evidence_source_sha256": proof.get("source_sha256"), "raw_row_sha256": proof.get("raw_row_sha256"),
                         "fractional_share_assumption": fractional_assumption,
                         "dividend_tax_rate": _text(tax_rate),
-                        "not_applicable_components": action["not_applicable_components"]})
+                        "not_applicable_components": action["not_applicable_components"],
+                        **({"reference_applicability": action["reference_applicability"]}
+                           if "reference_applicability" in action else {})})
     return {"exit_shares": shares, "cash_gross": gross, "dividend_tax": cash_tax_total + bonus_tax_total,
             "cash_dividend_tax": cash_tax_total, "bonus_share_tax": bonus_tax_total,
             "cash_received_gross": received, "cash_receivable_gross": receivable,

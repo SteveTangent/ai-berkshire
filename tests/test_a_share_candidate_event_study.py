@@ -141,6 +141,15 @@ def add_action_evidence(data, rules, action=None, **verified_values):
     return proof
 
 
+def mark_non_differential_reference_nulls(proof):
+    proof.update(reference_cash_div_tax=None, reference_stk_div=None,
+                 reference_basis="NOT_APPLICABLE_ANNOUNCEMENT_EXPLICITLY_NON_DIFFERENTIAL",
+                 field_evidence={"reference_basis": {
+                     "source_sha256": proof["source_sha256"], "pages": [1],
+                     "basis": "Synthetic issuer notice explicitly says the distribution is non-differential.",
+                     "method": "original_announcement_reading"}})
+
+
 def bind_missing_suspension_evidence(data, rules):
     rows = [item for sec in data["securities"].values() for item in sec.get("missing_suspension_evidence", [])]
     rules["approved_missing_suspension_evidence_sha256"] = canonical_sha256(
@@ -422,6 +431,92 @@ class CandidateEventStudyTests(unittest.TestCase):
         proof.pop("reference_stk_div")
         bind_action_evidence(data, rules)
         self.assertEqual(self.first_event(data, rules)["blocker"]["code"], "UNEXPLAINED_REFERENCE_PRICE_CHANGE")
+
+    def test_proven_non_differential_null_references_equal_omitted_path_without_input_changes(self):
+        for kind in ("cash_and_stock", "cash_precision", "fractional_scenarios"):
+            with self.subTest(kind=kind):
+                if kind == "cash_and_stock":
+                    data, rules = payload(), no_trading_costs(protocol())
+                    add_action(data, cash="1", stock="1", list_index=4)
+                    price_from(data, 4, "4.50")
+                    proof = add_action_evidence(data, rules, share_premium_capital_reserve_non_taxable=True)
+                elif kind == "cash_precision":
+                    data, rules, proof = cash_precision_fixture()
+                else:
+                    data, rules, proof = fractional_fixture()
+                expected = E.run_study(data, rules)
+                mark_non_differential_reference_nulls(proof)
+                bind_action_evidence(data, rules)
+                original_data, original_rules = canonical_sha256(data), canonical_sha256(rules)
+                result = E.run_study(data, rules)
+                self.assertEqual(result["status"], expected["status"])
+                self.assertEqual(result["period_horizon_summaries"], expected["period_horizon_summaries"])
+                self.assertEqual(result["horizon_summaries"], expected["horizon_summaries"])
+                actual_event = copy.deepcopy(result["events"][0])
+                event_points = actual_event.get("scenario_results", {"point": actual_event}).values()
+                for point in event_points:
+                    audit = point["corporate_actions"][0].pop("reference_applicability")
+                    self.assertEqual(audit["status"], proof["reference_basis"])
+                    self.assertEqual(audit["calculation_source"], "raw_actual_cash_and_stock_distribution")
+                    self.assertIsNone(audit["issuer_reference_cash_div_tax"])
+                    self.assertIsNone(audit["issuer_reference_stk_div"])
+                    self.assertEqual(audit["evidence"], proof["field_evidence"]["reference_basis"])
+                self.assertEqual(actual_event, expected["events"][0])
+                self.assertEqual(canonical_sha256(data), original_data)
+                self.assertEqual(canonical_sha256(rules), original_rules)
+                self.assertIsNone(proof["reference_cash_div_tax"])
+                self.assertIsNone(proof["reference_stk_div"])
+
+    def test_null_references_require_complete_approved_original_announcement_proof(self):
+        for case in ("marker", "field_evidence", "source", "pages_empty", "pages_zero", "pages_bool",
+                     "pages_string", "basis", "method", "unapproved", "hash_drift"):
+            with self.subTest(case=case):
+                data, rules, proof = cash_precision_fixture()
+                mark_non_differential_reference_nulls(proof)
+                bind_action_evidence(data, rules)
+                evidence = proof["field_evidence"]["reference_basis"]
+                if case == "marker":
+                    proof.pop("reference_basis")
+                elif case == "field_evidence":
+                    proof.pop("field_evidence")
+                elif case == "source":
+                    evidence["source_sha256"] = "c" * 64
+                elif case.startswith("pages_"):
+                    evidence["pages"] = {"pages_empty": [], "pages_zero": [0], "pages_bool": [True],
+                                         "pages_string": ["1"]}[case]
+                elif case == "basis":
+                    evidence["basis"] = "  "
+                elif case == "method":
+                    evidence["method"] = "inferred"
+                elif case == "unapproved":
+                    rules.pop("approved_corporate_action_evidence_sha256")
+                else:
+                    evidence["basis"] = "Changed without rebinding the whole approved fact list."
+                if case not in {"unapproved", "hash_drift"}:
+                    bind_action_evidence(data, rules)
+                original = canonical_sha256(data)
+                with self.assertRaises(E.StudyContractError):
+                    E.run_study(data, rules)
+                self.assertEqual(canonical_sha256(data), original)
+
+    def test_differential_or_partial_null_references_remain_blocked(self):
+        for case in ("differential", "numeric_cash", "numeric_stock", "missing_cash", "missing_stock"):
+            with self.subTest(case=case):
+                data, rules, proof = cash_precision_fixture()
+                mark_non_differential_reference_nulls(proof)
+                if case == "differential":
+                    proof["reference_basis"] = "DIFFERENTIAL_DISTRIBUTION"
+                elif case == "numeric_cash":
+                    proof["reference_cash_div_tax"] = "0.5"
+                elif case == "numeric_stock":
+                    proof["reference_stk_div"] = "0"
+                else:
+                    proof.pop("reference_cash_div_tax" if case == "missing_cash" else "reference_stk_div")
+                bind_action_evidence(data, rules)
+                original = canonical_sha256(data)
+                with self.assertRaisesRegex(E.StudyContractError, "REFERENCE_NULL_NOT_APPLICABLE_UNPROVEN"):
+                    E.run_study(data, rules)
+                self.assertEqual(canonical_sha256(data), original)
 
     def test_bonus_share_tax_requires_positive_evidenced_basis_and_is_separate_from_cash_tax(self):
         data, rules = payload(), no_trading_costs(protocol())
