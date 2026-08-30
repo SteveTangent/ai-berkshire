@@ -528,8 +528,60 @@ def _check_reported_volume(indexed: dict[str, Any], day: str, shares: Decimal, s
           f"{day}:{side}:available_shares={available_shares};required_shares={shares}")
 
 
+def _non_implemented_dividend_policy(protocol: dict[str, Any]) -> dict[str, Any] | None:
+    if "non_implemented_dividend_policy" not in protocol:
+        return None
+    policy = protocol["non_implemented_dividend_policy"]
+    code = "INVALID_NON_IMPLEMENTED_DIVIDEND_POLICY"
+    _need(isinstance(policy, dict) and set(policy) == {
+        "schema_version", "allowed_stages", "required_null_fields", "action", "authorization_sha256"}, code, "exact policy fields required")
+    assert isinstance(policy, dict)
+    _need(policy.get("schema_version") == "NonImplementedDividendPolicy.v1"
+          and policy.get("action") == "audit_only_do_not_accrue" and _sha(policy.get("authorization_sha256")), code, "schema/action/authorization")
+    stages, fields = policy.get("allowed_stages"), policy.get("required_null_fields")
+    _need(isinstance(stages, list) and bool(stages) and all(isinstance(stage, str) for stage in stages)
+          and len(stages) == len(set(stages)) and set(stages) <= {"预披露", "股东提议", "停止实施", "未通过"}, code, "allowed_stages")
+    _need(isinstance(fields, list) and all(isinstance(field, str) for field in fields) and len(fields) == 5
+          and set(fields) == {"imp_ann_date", "record_date", "ex_date", "pay_date", "div_listdate"}, code, "required_null_fields")
+    return policy
+
+
+def _non_implemented_dividend_row(raw: dict[str, Any], policy: dict[str, Any] | None) -> dict[str, Any] | None:
+    if policy is None or raw.get("div_proc") not in policy["allowed_stages"]:
+        return None
+    fields = policy["required_null_fields"]
+    missing = [field for field in fields if field not in raw]
+    non_null = [field for field in fields if field in raw and raw[field] is not None]
+    return {"ts_code": raw.get("ts_code"), "div_proc": raw["div_proc"], "raw_row_sha256": _canonical_sha256(raw),
+            "disposition": "BLOCKED" if missing or non_null else "AUDIT_ONLY_NO_ACCRUAL",
+            "missing_fields": missing, "non_null_fields": non_null,
+            "implementation_fields": {field: raw[field] for field in fields if field in raw}}
+
+
+def _non_implemented_dividend_audit(payload: dict[str, Any], policy: dict[str, Any] | None,
+                                  symbols: set[str]) -> dict[str, Any] | None:
+    if policy is None:
+        return None
+    records, source_count = {}, 0
+    for symbol in sorted(symbols):
+        security = payload["securities"].get(symbol)
+        rows = security.get("dividend") if isinstance(security, dict) else None
+        for raw in rows if isinstance(rows, list) else []:
+            if isinstance(raw, dict) and raw.get("ts_code") == symbol:
+                record = _non_implemented_dividend_row(raw, policy)
+                if record is not None:
+                    source_count += 1
+                    records[(symbol, record["raw_row_sha256"])] = record
+    ordered = [records[key] for key in sorted(records)]
+    return {"policy": policy, "policy_sha256": _canonical_sha256(policy), "raw_inputs_unchanged": True,
+            "source_row_count": source_count, "distinct_row_count": len(ordered),
+            "disposition_counts": dict(sorted(Counter(row["disposition"] for row in ordered).items())),
+            "counting_basis": "distinct input (symbol, raw_row_sha256), not event or horizon occurrences", "rows": ordered}
+
+
 def _actions(security: dict[str, Any], symbol: str, entry: str, exit_day: str,
-             approved_facts: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+             approved_facts: dict[str, dict[str, Any]],
+             non_implemented_policy: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     _coverage(security, "dividend", entry)
     rows = security.get("dividend")
     _need(isinstance(rows, list), "DIVIDEND_ROWS_MISSING", symbol)
@@ -540,6 +592,11 @@ def _actions(security: dict[str, Any], symbol: str, entry: str, exit_day: str,
               "RAW_SYMBOL_MISMATCH", f"{symbol}:dividend")
         stage = raw.get("div_proc")
         if isinstance(stage, str) and stage in {"预案", "股东大会通过", "董事会预案", "取消", "不分配"}:
+            continue
+        non_implemented = _non_implemented_dividend_row(raw, non_implemented_policy)
+        if non_implemented is not None:
+            _need(non_implemented["disposition"] == "AUDIT_ONLY_NO_ACCRUAL", "NON_IMPLEMENTED_DIVIDEND_CONFLICT",
+                  json.dumps(non_implemented, sort_keys=True))
             continue
         record, ex_day = raw.get("record_date"), raw.get("ex_date")
         # Future/old dated actions cannot change an already closed event.
@@ -851,7 +908,8 @@ def _event(period: dict[str, Any], candidate: dict[str, Any], horizon: int,
             event["exit_attempts"].append({"date": actual_exit, "unavailable_reason": unavailable})
             if unavailable:
                 continue
-            actions = _actions(security, symbol, entry, actual_exit, indexed["corporate_action_evidence"])
+            actions = _actions(security, symbol, entry, actual_exit, indexed["corporate_action_evidence"],
+                               protocol.get("non_implemented_dividend_policy"))
             try:
                 settlement = _settle_actions(actions, entry, actual_exit, shares, protocol, scenario)
             except OutcomeBlocked as exc:
@@ -1011,6 +1069,7 @@ def _validate(payload: Any, protocol: Any) -> list[str]:
         for key, value in constants.items():
             _need(protocol.get(key) == value, "UNSUPPORTED_PROTOCOL", key)
         _cash_precision_policy(protocol)
+        _non_implemented_dividend_policy(protocol)
         _need(protocol.get("benchmark_symbol") == "000300.SH", "UNSUPPORTED_PROTOCOL", "benchmark_symbol")
         _day(protocol.get("cutoff_date"), "cutoff_date")
         _day(protocol.get("dividend_tax_effective_from"), "dividend_tax_effective_from")
@@ -1133,6 +1192,7 @@ def run_study(payload: dict[str, Any], protocol: dict[str, Any]) -> dict[str, An
     suspension_rows, missing_suspension_evidence_audit = _approved_missing_suspension_rows(
         payload, protocol, symbols, suspension_rows)
     action_facts, corporate_action_evidence_audit = _approved_action_facts(payload, protocol, symbols)
+    non_implemented_audit = _non_implemented_dividend_audit(payload, protocol.get("non_implemented_dividend_policy"), symbols)
     precision_preflight = corporate_action_evidence_audit.get("cash_precision_preflight")
     if precision_preflight and precision_preflight["alarms"]:
         raise StudyContractError("CASH_PRECISION_PREFLIGHT_BLOCKED: " + json.dumps(precision_preflight, sort_keys=True))
@@ -1141,6 +1201,8 @@ def run_study(payload: dict[str, Any], protocol: dict[str, Any]) -> dict[str, An
         try:
             security = payload["securities"].get(symbol)
             _need(isinstance(security, dict), "SECURITY_OUTCOME_MISSING", symbol)
+            conflicts = [row for row in non_implemented_audit["rows"] if row["ts_code"] == symbol and row["disposition"] == "BLOCKED"] if non_implemented_audit else []
+            _need(not conflicts, "NON_IMPLEMENTED_DIVIDEND_CONFLICT", json.dumps(conflicts, sort_keys=True))
             indices[symbol] = {api: _index(suspension_rows.get(symbol, security.get(api)) if api == "suspend_d"
                                          else security.get(api), symbol, api, multiple=api == "suspend_d")
                                for api in ("daily", "stk_limit", "suspend_d")}
@@ -1195,6 +1257,8 @@ def run_study(payload: dict[str, Any], protocol: dict[str, Any]) -> dict[str, An
     }
     if precision_preflight is not None:
         result["cash_precision_audit"] = {"preflight": precision_preflight, "summary": _precision_warning_summary(events, precision_preflight)}
+    if non_implemented_audit is not None:
+        result["non_implemented_dividend_audit"] = non_implemented_audit
     return result
 
 
@@ -1263,6 +1327,90 @@ def _release_relative_path(release_path: Path, value: Any) -> Path:
     _release_check(isinstance(value, str) and bool(value) and not Path(value).is_absolute(),
                    "artifact paths must be explicitly release-relative")
     return (release_path.parent / value).resolve()
+
+
+def _measurement_authorization(release_path: Path, release: dict[str, Any], data: dict[str, Any],
+                               protocol: dict[str, Any]) -> dict[str, Any] | None:
+    """Bind a measurement-only revision without re-exporting immutable source data."""
+    recorded_protocol = data["lineage"].get("event_protocol_sha256")
+    if "event_protocol_sha256" in data["lineage"]:
+        _release_check(_sha(recorded_protocol), "invalid recorded source protocol hash")
+    required = "non_implemented_dividend_policy" in protocol or (
+        recorded_protocol is not None and recorded_protocol != _artifact_sha256(protocol))
+    binding = release.get("measurement_authorization")
+    if "measurement_authorization" not in release and not required:
+        # Older/synthetic inputs may not record a protocol; do not invent equality or rewrite their lineage.
+        return None
+    _release_check(isinstance(binding, dict) and set(binding) == {"relative_path", "file_sha256", "authorization_sha256"},
+                   "measurement authorization binding required for revised policies")
+    assert isinstance(binding, dict)
+    _release_check(_sha(binding["file_sha256"]) and _sha(binding["authorization_sha256"]), "invalid measurement authorization hashes")
+    authorization_path = _release_relative_path(release_path, binding["relative_path"])
+    authorization, file_sha = _read_artifact(authorization_path)
+    digest = binding["authorization_sha256"]
+    _release_check(file_sha == binding["file_sha256"] and authorization.get("authorization_sha256") == digest
+                   and _artifact_sha256({key: value for key, value in authorization.items() if key != "authorization_sha256"}) == digest,
+                   "measurement authorization file/canonical hash mismatch")
+    _release_check(authorization.get("schema_version") == "AshareCandidateEventStudyMeasurementAuthorization.v1"
+                   and authorization.get("approved_by") == "user" and authorization.get("outcome_only") is True
+                   and authorization.get("candidate_owner_commit") == CANDIDATE_OWNER_COMMIT
+                   and isinstance(authorization.get("user_message"), str) and bool(authorization["user_message"].strip()),
+                   "measurement authorization identity or scope mismatch")
+    baseline = authorization.get("baseline_release")
+    baseline_rule = authorization.get("baseline_protocol")
+    _release_check(isinstance(baseline, dict) and isinstance(baseline_rule, dict), "measurement baseline bindings required")
+    assert isinstance(baseline, dict) and isinstance(baseline_rule, dict)
+    for bound, kind in ((baseline, "release"), (baseline_rule, "protocol")):
+        _release_check(set(bound) == {"relative_path", "file_sha256", f"{kind}_sha256"}
+                       and _sha(bound["file_sha256"]) and _sha(bound[f"{kind}_sha256"]), "invalid measurement baseline hash binding")
+    baseline_path = _release_relative_path(authorization_path, baseline["relative_path"])
+    baseline_protocol_path = _release_relative_path(authorization_path, baseline_rule["relative_path"])
+    old_release, old_release_file_sha = _read_artifact(baseline_path)
+    old_protocol, old_protocol_file_sha = _read_artifact(baseline_protocol_path)
+    old_protocol_sha = baseline_rule["protocol_sha256"]
+    _release_check(old_release_file_sha == baseline["file_sha256"]
+                   and old_release.get("release_sha256") == baseline["release_sha256"]
+                   and _artifact_sha256({key: value for key, value in old_release.items() if key != "release_sha256"}) == baseline["release_sha256"],
+                   "measurement baseline release hash mismatch")
+    _release_check(old_protocol_file_sha == baseline_rule["file_sha256"] and "protocol_sha256" not in old_protocol
+                   and _artifact_sha256(old_protocol) == old_protocol_sha, "measurement baseline protocol hash mismatch")
+    old_rule_binding = old_release.get("protocol")
+    _release_check(old_release.get("schema_version") == RELEASE_SCHEMA
+                   and old_release.get("candidate_owner_commit") == CANDIDATE_OWNER_COMMIT
+                   and old_release.get("paper_only") is True and old_release.get("formal_purchase_enabled") is False
+                   and isinstance(old_rule_binding, dict), "measurement baseline identity mismatch")
+    assert isinstance(old_rule_binding, dict)
+    _release_check(old_rule_binding.get("file_sha256") == baseline_rule["file_sha256"]
+                   and old_rule_binding.get("protocol_sha256") == old_protocol_sha
+                   and _release_relative_path(baseline_path, old_rule_binding.get("relative_path")) == baseline_protocol_path,
+                   "baseline release/protocol binding mismatch")
+    _release_check(_artifact_sha256(release["input"]) == _artifact_sha256(authorization.get("input"))
+                   == _artifact_sha256(old_release.get("input")), "measurement authorization cannot replace original input or receipts")
+    _release_check(recorded_protocol == old_protocol_sha and protocol.get("previous_event_protocol_sha256") == old_protocol_sha
+                   and release.get("supersedes_release_sha256") == baseline["release_sha256"], "measurement baseline lineage mismatch")
+    policy_keys = {"cash_precision_policy", "non_implemented_dividend_policy"}
+    approved = authorization.get("approved_policies")
+    _release_check(isinstance(approved, dict) and set(approved) == policy_keys, "exact approved measurement policies required")
+    assert isinstance(approved, dict)
+    for key in sorted(policy_keys):
+        current = protocol.get(key)
+        _release_check(isinstance(current, dict) and current.get("authorization_sha256") == digest,
+                       f"measurement policy authorization mismatch: {key}")
+        assert isinstance(current, dict)
+        _release_check(_artifact_sha256({field: value for field, value in current.items() if field != "authorization_sha256"})
+                       == _artifact_sha256(approved[key]), f"measurement policy differs from authorization: {key}")
+    old_cash = old_protocol.get("cash_precision_policy")
+    _release_check(isinstance(old_cash, dict), "baseline cash precision policy required")
+    assert isinstance(old_cash, dict)
+    mutable_cash = {"max_absolute_per_share", "authorization_sha256"}
+    _release_check(_artifact_sha256({key: value for key, value in old_cash.items() if key not in mutable_cash})
+                   == _artifact_sha256({key: value for key, value in protocol["cash_precision_policy"].items() if key not in mutable_cash}),
+                   "measurement revision cannot change relative, settlement or other cash precision rules")
+    mutable_protocol = policy_keys | {"revision", "experiment_id", "previous_event_protocol_sha256"}
+    _release_check(_artifact_sha256({key: value for key, value in old_protocol.items() if key not in mutable_protocol})
+                   == _artifact_sha256({key: value for key, value in protocol.items() if key not in mutable_protocol}),
+                   "measurement revision changed an unapproved protocol field")
+    return binding
 
 
 def validate_release(release_path: Path) -> dict[str, Any]:
@@ -1340,11 +1488,13 @@ def validate_release(release_path: Path) -> dict[str, Any]:
                    and lineage.get("raw_receipt_sha256") == source["raw_receipt_sha256"]
                    and isinstance(receipt, dict) and receipt.get("receipt_sha256") == source["candidate_receipt_sha256"],
                    "input candidate/raw receipt lineage or strategy boundary mismatch")
+    measurement_authorization = _measurement_authorization(release_path, release, data, protocol)
     _validate(data, protocol)
     symbols = {candidate["symbol"] for period in data["periods"] for candidate in period["candidates"]}
     suspension_rows, _ = _approved_suspension_rows(data, protocol, symbols)
     _approved_missing_suspension_rows(data, protocol, symbols, suspension_rows)
     _, action_audit = _approved_action_facts(data, protocol, symbols)
+    non_implemented_audit = _non_implemented_dividend_audit(data, protocol.get("non_implemented_dividend_policy"), symbols)
     for key, actual in (("expected_period_count", len(data["periods"])),
                         ("expected_candidate_slots", sum(len(period["candidates"]) for period in data["periods"]))):
         _release_check(type(release.get(key)) is int and release[key] > 0 and release[key] == actual,
@@ -1355,8 +1505,11 @@ def validate_release(release_path: Path) -> dict[str, Any]:
         "candidate_owner_commit": CANDIDATE_OWNER_COMMIT, "code_files_sha256": code_hashes,
         "input": source, "protocol": rule_file,
     }
+    if measurement_authorization is not None:
+        result_lineage["measurement_authorization"] = measurement_authorization
     return {"release": release, "input": data, "protocol": protocol,
             "result_path": result_path, "result_lineage": result_lineage,
+            "non_implemented_dividend_audit": non_implemented_audit,
             "cash_precision_preflight": action_audit.get("cash_precision_preflight")}
 
 
@@ -1377,16 +1530,20 @@ def _write_result_exclusive(path: Path, result: dict[str, Any]) -> None:
 
 def _preflight_alarm_result(context: dict[str, Any], *, execute: bool) -> dict[str, Any]:
     release = context["release"]
+    non_implemented = context.get("non_implemented_dividend_audit")
+    non_implemented_blocked = bool(non_implemented and non_implemented["disposition_counts"].get("BLOCKED"))
     path = context["result_path"].with_name("preflight-alarm.json")
     _release_check(not path.is_symlink(), "preflight alarm must not be a symlink")
     _release_check(not context["result_path"].exists() and not context["result_path"].is_symlink(),
                    "preflight alarm conflicts with an existing result; neither is overwritten")
-    alarm = {"schema_version": "CashDividendPrecisionPreflightAlarm.v1", "status": "BLOCKED",
+    alarm = {"schema_version": "CandidateOutcomePreflightAlarm.v1" if non_implemented_blocked else "CashDividendPrecisionPreflightAlarm.v1", "status": "BLOCKED",
              "lineage": context["result_lineage"], "cash_precision_preflight": context["cash_precision_preflight"],
              "expected_period_count": release["expected_period_count"], "expected_candidate_slots": release["expected_candidate_slots"],
              "expected_event_count": release["expected_candidate_slots"] * len(context["protocol"]["horizons_sessions"]),
              "returns_computed": 0, "model_calls_made": 0, "network_calls_made": 0,
              "paper_only": True, "formal_purchase_enabled": False}
+    if non_implemented is not None:
+        alarm["non_implemented_dividend_audit"] = non_implemented
     alarm["alarm_sha256"] = _artifact_sha256(alarm)
     reused = path.exists()
     if execute and not reused:
@@ -1398,12 +1555,13 @@ def _preflight_alarm_result(context: dict[str, Any], *, execute: bool) -> dict[s
         _release_check(not path.is_symlink(), "preflight alarm must not be a symlink")
         saved, _ = _read_artifact(path)
         _release_check(_artifact_sha256(saved) == _artifact_sha256(alarm), "saved preflight alarm mismatch; refusing overwrite")
-    return {"status": "BLOCKED", "stage": "cash_precision_preflight", "release_sha256": release["release_sha256"],
+    return {"status": "BLOCKED", "stage": "non_implemented_dividend_preflight" if non_implemented_blocked else "cash_precision_preflight", "release_sha256": release["release_sha256"],
             "alarm_sha256": alarm["alarm_sha256"], "alarm_path": str(path), "alarm_saved": path.exists(),
             "reused_existing_alarm": reused, "return_calculation_executed": False, "returns_computed": 0,
             "expected_period_count": alarm["expected_period_count"], "expected_candidate_slots": alarm["expected_candidate_slots"],
             "expected_event_count": alarm["expected_event_count"], "cash_precision_preflight": context["cash_precision_preflight"],
-            "formal_purchase_enabled": False}
+            "formal_purchase_enabled": False,
+            **({"non_implemented_dividend_audit": non_implemented} if non_implemented is not None else {})}
 
 
 def _validate_saved_point_event(row: dict[str, Any]) -> None:
@@ -1506,6 +1664,12 @@ def _validate_saved_result(result: dict[str, Any], context: dict[str, Any]) -> N
     events = result.get("events")
     _release_check(isinstance(events, list) and all(isinstance(row, dict) for row in events), "invalid saved event rows")
     assert isinstance(events, list)
+    non_implemented = context.get("non_implemented_dividend_audit")
+    if non_implemented is not None:
+        _release_check(_artifact_sha256(result.get("non_implemented_dividend_audit")) == _artifact_sha256(non_implemented),
+                       "saved non-implemented dividend audit mismatch; refusing overwrite")
+    else:
+        _release_check("non_implemented_dividend_audit" not in result, "saved result includes an unapproved non-implemented dividend policy")
     if result.get("execution_error"):
         _release_check(result.get("status") == "BLOCKED" and not events and result.get("event_count") == 0,
                        "invalid saved execution error")
@@ -1581,7 +1745,8 @@ def run_release(release_path: Path, *, execute: bool = False) -> dict[str, Any]:
     context = validate_release(release_path)
     release, path = context["release"], context["result_path"]
     precision_preflight = context["cash_precision_preflight"]
-    if precision_preflight and precision_preflight["alarms"]:
+    non_implemented = context.get("non_implemented_dividend_audit")
+    if (precision_preflight and precision_preflight["alarms"]) or (non_implemented and non_implemented["disposition_counts"].get("BLOCKED")):
         return _preflight_alarm_result(context, execute=execute)
     _release_check(not path.with_name("preflight-alarm.json").exists(), "unexpected preflight alarm for this release; refusing result execution")
     existing = None
@@ -1594,7 +1759,9 @@ def run_release(release_path: Path, *, execute: bool = False) -> dict[str, Any]:
                 "expected_period_count": release["expected_period_count"],
                 "expected_candidate_slots": release["expected_candidate_slots"],
                 "return_calculation_executed": False, "existing_result_status": existing.get("status") if existing else None,
-                "result_path": str(path), "formal_purchase_enabled": False}
+                "result_path": str(path), "formal_purchase_enabled": False,
+                **({"non_implemented_dividend_summary": {key: non_implemented[key] for key in
+                   ("policy_sha256", "source_row_count", "distinct_row_count", "disposition_counts")}} if non_implemented is not None else {})}
     reused = existing is not None
     if existing is None:
         try:
@@ -1604,6 +1771,8 @@ def run_release(release_path: Path, *, execute: bool = False) -> dict[str, Any]:
                       "expected_event_count": release["expected_candidate_slots"] * len(context["protocol"]["horizons_sessions"]),
                       "event_count": 0, "events": [], "status_counts": {}, "horizon_summaries": [],
                       "model_calls_made": 0, "network_calls_made": 0, "formal_purchase_enabled": False}
+            if non_implemented is not None:
+                result["non_implemented_dividend_audit"] = non_implemented
         result["lineage"], result["paper_only"] = context["result_lineage"], True
         result["result_sha256"] = _artifact_sha256(result)
         _validate_saved_result(result, context)
@@ -1622,6 +1791,9 @@ def run_release(release_path: Path, *, execute: bool = False) -> dict[str, Any]:
                "status_counts": result["status_counts"], "formal_purchase_enabled": False}
     if "cash_precision_audit" in result:
         summary["cash_precision_summary"] = result["cash_precision_audit"]["summary"]
+    if non_implemented is not None:
+        summary["non_implemented_dividend_summary"] = {key: non_implemented[key] for key in
+            ("policy_sha256", "source_row_count", "distinct_row_count", "disposition_counts")}
     if result["status"] in {"COMPLETED", "COMPLETED_INTERVAL"}:
         summary["horizon_summaries"] = result["horizon_summaries"]
     else:

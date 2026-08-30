@@ -194,6 +194,21 @@ def cash_precision_policy():
             "reject_zero_nonzero_change": True, "outcome_only": True}
 
 
+def non_implemented_dividend_policy():
+    return {"schema_version": "NonImplementedDividendPolicy.v1",
+            "allowed_stages": ["预披露", "股东提议", "停止实施", "未通过"],
+            "required_null_fields": ["imp_ann_date", "record_date", "ex_date", "pay_date", "div_listdate"],
+            "action": "audit_only_do_not_accrue", "authorization_sha256": "a" * 64}
+
+
+def add_non_implemented_dividends(data):
+    policy = non_implemented_dividend_policy()
+    rows = [{"ts_code": "600001.SH", "div_proc": stage, "cash_div_tax": "999", "stk_div": "99",
+             **dict.fromkeys(policy["required_null_fields"])} for stage in policy["allowed_stages"]]
+    security(data)["dividend"].extend(rows)
+    return rows
+
+
 def cash_precision_fixture(raw_cash="1.700894", issuer_cash="1.7008943", shares=100):
     data, rules = payload(), no_trading_costs(protocol())
     rules.update(cash_precision_policy=cash_precision_policy(), shares_per_event=shares)
@@ -432,6 +447,112 @@ class CandidateEventStudyTests(unittest.TestCase):
         bind_action_evidence(data, rules)
         self.assertEqual(self.first_event(data, rules)["blocker"]["code"], "UNEXPLAINED_REFERENCE_PRICE_CHANGE")
 
+    def test_authorized_non_implemented_rows_are_audited_once_and_never_accrued(self):
+        data, rules = payload(2), protocol(2, [5, 10])
+        rules["non_implemented_dividend_policy"] = non_implemented_dividend_policy()
+        expected = E.run_study(data, rules)
+        rows = add_non_implemented_dividends(data)
+        security(data)["dividend"].append(copy.deepcopy(rows[0]))
+        before = canonical_sha256(data), canonical_sha256(rules)
+        study = E.run_study(data, rules)
+        self.assertEqual(study["status"], "COMPLETED")
+        self.assertEqual(study["event_count"], 4)
+        self.assertEqual(study["events"], expected["events"])
+        self.assertEqual(study["horizon_summaries"], expected["horizon_summaries"])
+        audit = study["non_implemented_dividend_audit"]
+        self.assertEqual(audit["policy_sha256"], canonical_sha256(rules["non_implemented_dividend_policy"]))
+        self.assertEqual(audit["source_row_count"], 5)
+        self.assertEqual(audit["distinct_row_count"], 4)
+        self.assertEqual(audit["disposition_counts"], {"AUDIT_ONLY_NO_ACCRUAL": 4})
+        self.assertEqual({row["raw_row_sha256"] for row in audit["rows"]}, {canonical_sha256(raw) for raw in rows})
+        self.assertTrue(all(row["missing_fields"] == [] and row["non_null_fields"] == [] for row in audit["rows"]))
+        self.assertTrue(all(row["implementation_fields"] == dict.fromkeys(rules["non_implemented_dividend_policy"]["required_null_fields"])
+                            for row in audit["rows"]))
+        self.assertEqual((canonical_sha256(data), canonical_sha256(rules)), before)
+
+    def test_each_new_non_implemented_stage_requires_all_five_explicit_null_fields(self):
+        policy = non_implemented_dividend_policy()
+        for stage in policy["allowed_stages"]:
+            for field in policy["required_null_fields"]:
+                for mutation in ("conflict", "blank", "missing"):
+                    with self.subTest(stage=stage, field=field, mutation=mutation):
+                        data, rules = payload(), protocol()
+                        rules["non_implemented_dividend_policy"] = copy.deepcopy(policy)
+                        raw = next(row for row in add_non_implemented_dividends(data) if row["div_proc"] == stage)
+                        if mutation != "missing":
+                            raw[field] = "20230828" if mutation == "conflict" else ""
+                        else:
+                            raw.pop(field)
+                        before = canonical_sha256(data)
+                        study = E.run_study(data, rules)
+                        self.assertEqual(study["status"], "BLOCKED")
+                        self.assertEqual(study["events"][0]["blocker"]["code"], "NON_IMPLEMENTED_DIVIDEND_CONFLICT")
+                        self.assertIsNone(study["horizon_summaries"][0]["period_equal_weight_means"])
+                        record = next(row for row in study["non_implemented_dividend_audit"]["rows"] if row["div_proc"] == stage)
+                        self.assertEqual(record["disposition"], "BLOCKED")
+                        self.assertEqual(record["missing_fields"] if mutation == "missing" else record["non_null_fields"], [field])
+                        self.assertEqual(canonical_sha256(data), before)
+
+    def test_non_implemented_policy_does_not_skip_actual_implementation_or_unknown_stages(self):
+        data, rules = payload(), no_trading_costs(protocol())
+        rules["non_implemented_dividend_policy"] = non_implemented_dividend_policy()
+        add_non_implemented_dividends(data)
+        add_action(data)
+        price_from(data, 4, "9")
+        study = E.run_study(data, rules)
+        self.assertEqual(study["status"], "COMPLETED")
+        self.assertEqual(Decimal(study["events"][0]["cash_dividend_gross"]), 100)
+        self.assertEqual(len(study["events"][0]["corporate_actions"]), 1)
+        self.assertEqual(study["non_implemented_dividend_audit"]["distinct_row_count"], 4)
+        for stage in ("实施", "UNKNOWN_NEW_STAGE"):
+            unknown = payload()
+            raw = add_non_implemented_dividends(unknown)[0]
+            raw["div_proc"] = stage
+            blocked = E.run_study(unknown, rules)
+            self.assertEqual(blocked["status"], "BLOCKED")
+            self.assertNotIn(canonical_sha256(raw), {row["raw_row_sha256"] for row in blocked["non_implemented_dividend_audit"]["rows"]})
+
+    def test_non_implemented_policy_requires_explicit_authorization_and_cannot_expand_stage_scope(self):
+        for case in ("absent", "subset", "extra_stage", "duplicate_stage", "empty_stage", "missing_field",
+                     "extra_field", "duplicate_field", "action", "schema", "authorization", "null_policy"):
+            with self.subTest(case=case):
+                data, rules = payload(), protocol()
+                rows = add_non_implemented_dividends(data)
+                policy = non_implemented_dividend_policy()
+                if case == "absent":
+                    blocked = E.run_study(data, rules)
+                    self.assertEqual(blocked["events"][0]["blocker"]["code"], "UNKNOWN_DIVIDEND_IMPLEMENTATION")
+                    self.assertNotIn("non_implemented_dividend_audit", blocked)
+                    continue
+                if case == "subset":
+                    policy["allowed_stages"] = [rows[0]["div_proc"]]
+                elif case == "extra_stage":
+                    policy["allowed_stages"].append("实施")
+                elif case == "duplicate_stage":
+                    policy["allowed_stages"].append(policy["allowed_stages"][0])
+                elif case == "empty_stage":
+                    policy["allowed_stages"] = []
+                elif case == "missing_field":
+                    policy["required_null_fields"].pop()
+                elif case == "extra_field":
+                    policy["required_null_fields"].append("ann_date")
+                elif case == "duplicate_field":
+                    policy["required_null_fields"].append("record_date")
+                elif case == "action":
+                    policy["action"] = "fill_missing_with_zero"
+                elif case == "schema":
+                    policy["schema_version"] = "other"
+                elif case == "authorization":
+                    policy["authorization_sha256"] = "bad"
+                rules["non_implemented_dividend_policy"] = None if case == "null_policy" else policy
+                if case == "subset":
+                    blocked = E.run_study(data, rules)
+                    self.assertEqual(blocked["events"][0]["blocker"]["code"], "UNKNOWN_DIVIDEND_IMPLEMENTATION")
+                    self.assertEqual(blocked["non_implemented_dividend_audit"]["distinct_row_count"], 1)
+                else:
+                    with self.assertRaisesRegex(E.StudyContractError, "INVALID_NON_IMPLEMENTED_DIVIDEND_POLICY"):
+                        E.run_study(data, rules)
+
     def test_proven_non_differential_null_references_equal_omitted_path_without_input_changes(self):
         for kind in ("cash_and_stock", "cash_precision", "fractional_scenarios"):
             with self.subTest(kind=kind):
@@ -661,6 +782,41 @@ class CandidateEventStudyTests(unittest.TestCase):
         self.assertEqual(event["status"], "COMPLETE")
         self.assertEqual(Decimal(event["precision_cumulative_settlement_difference_cny"]), Decimal("0.02"))
         self.assertEqual(event["precision_adjustments"][0]["policy"]["authorization_sha256"], "e" * 64)
+
+    def test_revised_cash_absolute_limit_is_inclusive_and_relative_limit_still_binds(self):
+        for raw_cash, issuer_cash, reason in (("100", "100.0001", None),
+                                             ("100", "100.0001001", "CASH_PRECISION_ABSOLUTE_LIMIT_EXCEEDED"),
+                                             ("1", "1.0001", "CASH_PRECISION_RELATIVE_LIMIT_EXCEEDED")):
+            with self.subTest(raw_cash=raw_cash, issuer_cash=issuer_cash):
+                data, rules, _ = cash_precision_fixture(raw_cash, issuer_cash)
+                rules["cash_precision_policy"]["max_absolute_per_share"] = "0.0001"
+                _, audit = E._approved_action_facts(data, rules, {"600001.SH"})
+                preflight = audit["cash_precision_preflight"]
+                if reason is None:
+                    self.assertEqual(preflight["alarms"], [])
+                    accepted = preflight["precision_adjustments"][0]
+                    impact = E._cash_precision_impact(accepted, Decimal(100), Decimal("0.2"), Decimal(0), Decimal(0))
+                    self.assertEqual(impact["settlement_status"], "ACCEPTED")
+                    self.assertEqual(Decimal(impact["cumulative_settlement_impact_cny"]), Decimal("0.01"))
+                else:
+                    self.assertEqual(preflight["alarms"][0]["reason"], reason)
+
+    def test_revised_cash_limit_keeps_cumulative_budget_across_two_distributions(self):
+        data, rules = payload(), no_trading_costs(protocol(horizons=[20]))
+        rules["cash_precision_policy"] = cash_precision_policy()
+        rules["cash_precision_policy"]["max_absolute_per_share"] = "0.0001"
+        price_from(data, 0, "300")
+        first = add_action(data, cash="100")
+        second = add_action(data, cash="100", record_index=10, ex_index=11, pay_index=12)
+        for action in (first, second):
+            add_action_evidence(data, rules, action, cash_div_tax="100.00006")
+        price_from(data, 4, "200")
+        price_from(data, 11, "100")
+        event = self.first_event(data, rules)
+        self.assertEqual(event["status"], "BLOCKED")
+        self.assertEqual(event["blocker"]["code"], "CASH_PRECISION_CUMULATIVE_LIMIT_EXCEEDED")
+        self.assertEqual([row["settlement_status"] for row in event["precision_adjustments"]], ["ACCEPTED", "BLOCKED"])
+        self.assertEqual(Decimal(event["precision_cumulative_settlement_difference_cny"]), Decimal("0.02"))
 
     def test_cash_precision_cumulative_cap_is_inclusive_and_is_not_a_second_pnl_cost(self):
         for shares, expected_status in ((100, "COMPLETE"), (10000, "COMPLETE"), (20000, "BLOCKED")):
@@ -1353,6 +1509,55 @@ class CandidateReleaseCliTests(unittest.TestCase):
         self.release_path.write_text(json.dumps(self.release, ensure_ascii=True, sort_keys=True,
                                                 separators=(",", ":"), allow_nan=False), encoding="utf-8")
 
+    def prepare_measurement_revision(self):
+        self.rules.update(cash_precision_policy=cash_precision_policy(), revision=2, experiment_id="synthetic-v2",
+                          previous_event_protocol_sha256="e" * 64, evidence_consumption_authorization_path="unchanged-source-authorization.json")
+        self.baseline_rules = copy.deepcopy(self.rules)
+        self.data["lineage"]["event_protocol_sha256"] = canonical_sha256(self.baseline_rules)
+        self.write_bound_inputs()
+        self.baseline_protocol_path = self.configuration / "baseline-protocol.json"
+        self.baseline_protocol_path.write_bytes(self.protocol_path.read_bytes())
+        self.baseline_release_path = self.configuration / "baseline-release.json"
+        self.baseline_release = copy.deepcopy(self.release)
+        self.baseline_release["execution_fork"]["commit"] = "d" * 40  # Baseline must not be checked against current HEAD.
+        self.baseline_release["protocol"]["relative_path"] = self.baseline_protocol_path.name
+        self.baseline_release.pop("release_sha256")
+        self.baseline_release["release_sha256"] = canonical_sha256(self.baseline_release)
+        self.baseline_release_path.write_text(json.dumps(self.baseline_release, ensure_ascii=True, sort_keys=True,
+                                                        separators=(",", ":")), encoding="utf-8")
+        self.rules.update(revision=3, experiment_id="synthetic-v3", previous_event_protocol_sha256=canonical_sha256(self.baseline_rules),
+                          non_implemented_dividend_policy=non_implemented_dividend_policy())
+        self.rules["cash_precision_policy"]["max_absolute_per_share"] = "0.0001"
+        self.authorization_path = self.configuration / "measurement-authorization.json"
+        self.authorization = {
+            "schema_version": "AshareCandidateEventStudyMeasurementAuthorization.v1", "approved_by": "user",
+            "approval_date": "20260830", "user_message": "Synthetic approval of this outcome-only revision.",
+            "outcome_only": True, "candidate_owner_commit": E.CANDIDATE_OWNER_COMMIT,
+            "baseline_release": {"relative_path": self.baseline_release_path.name,
+                                 "file_sha256": hashlib.sha256(self.baseline_release_path.read_bytes()).hexdigest(),
+                                 "release_sha256": self.baseline_release["release_sha256"]},
+            "baseline_protocol": {"relative_path": self.baseline_protocol_path.name,
+                                  "file_sha256": hashlib.sha256(self.baseline_protocol_path.read_bytes()).hexdigest(),
+                                  "protocol_sha256": canonical_sha256(self.baseline_rules)},
+            "input": copy.deepcopy(self.release["input"]),
+            "approved_policies": {key: {field: value for field, value in self.rules[key].items() if field != "authorization_sha256"}
+                                  for key in ("cash_precision_policy", "non_implemented_dividend_policy")},
+        }
+        self.release["supersedes_release_sha256"] = self.baseline_release["release_sha256"]
+        self.write_measurement_authorization()
+
+    def write_measurement_authorization(self):
+        self.authorization.pop("authorization_sha256", None)
+        digest = canonical_sha256(self.authorization)
+        self.authorization["authorization_sha256"] = digest
+        self.authorization_path.write_text(json.dumps(self.authorization, ensure_ascii=True, sort_keys=True,
+                                                     separators=(",", ":")), encoding="utf-8")
+        for key in ("cash_precision_policy", "non_implemented_dividend_policy"):
+            self.rules[key]["authorization_sha256"] = digest
+        self.release["measurement_authorization"] = {"relative_path": self.authorization_path.name,
+            "file_sha256": hashlib.sha256(self.authorization_path.read_bytes()).hexdigest(), "authorization_sha256": digest}
+        self.write_bound_inputs()
+
     def write_saved_fixture(self, path, saved):
         saved.pop("result_sha256", None)
         saved["result_sha256"] = canonical_sha256(saved)
@@ -1384,6 +1589,158 @@ class CandidateReleaseCliTests(unittest.TestCase):
         calculate.assert_not_called()
         write.assert_not_called()
         self.assertFalse((self.cache / "event-studies").exists())
+
+    def test_measurement_revision_preserves_source_lineage_and_reuses_verified_status_audit(self):
+        add_non_implemented_dividends(self.data)
+        self.prepare_measurement_revision()
+        before = self.input_path.read_bytes(), self.baseline_protocol_path.read_bytes(), self.baseline_release_path.read_bytes()
+        with mock.patch.object(E, "run_study", side_effect=AssertionError("dry-run must not calculate")):
+            dry = E.run_release(self.release_path)
+        self.assertEqual(dry["status"], "DRY_RUN_VALIDATED")
+        self.assertEqual(dry["non_implemented_dividend_summary"]["distinct_row_count"], 4)
+        first = E.run_release(self.release_path, execute=True)
+        path = Path(first["result_path"])
+        original = path.read_bytes()
+        result = json.loads(original)
+        self.assertEqual(first["status"], "COMPLETED")
+        self.assertEqual(result["lineage"]["measurement_authorization"], self.release["measurement_authorization"])
+        self.assertEqual(self.data["lineage"]["event_protocol_sha256"], canonical_sha256(self.baseline_rules))
+        self.assertNotEqual(self.data["lineage"]["event_protocol_sha256"], canonical_sha256(self.rules))
+        with mock.patch.object(E, "run_study", side_effect=AssertionError("must not replay saved prices")):
+            self.assertTrue(E.run_release(self.release_path, execute=True)["reused_existing_result"])
+        for case in ("missing", "count", "raw_hash", "stage", "implementation_fields"):
+            with self.subTest(case=case):
+                altered = copy.deepcopy(result)
+                audit = altered["non_implemented_dividend_audit"]
+                if case == "missing":
+                    altered.pop("non_implemented_dividend_audit")
+                elif case == "count":
+                    audit["source_row_count"] = 999
+                elif case == "raw_hash":
+                    audit["rows"][0]["raw_row_sha256"] = "f" * 64
+                elif case == "stage":
+                    audit["rows"][0]["div_proc"] = "实施"
+                else:
+                    audit["rows"][0]["implementation_fields"]["ex_date"] = "20230828"
+                bad_bytes = self.write_saved_fixture(path, altered)
+                with mock.patch.object(E, "run_study", side_effect=AssertionError("corrupt audit must not trigger retry")):
+                    with self.assertRaisesRegex(E.StudyContractError, "non-implemented dividend audit"):
+                        E.run_release(self.release_path, execute=True)
+                self.assertEqual(path.read_bytes(), bad_bytes)
+        path.write_bytes(original)
+        self.assertEqual((self.input_path.read_bytes(), self.baseline_protocol_path.read_bytes(), self.baseline_release_path.read_bytes()), before)
+
+    def test_non_implemented_conflicts_preflight_without_returns_and_save_immutable_alarm(self):
+        rows = add_non_implemented_dividends(self.data)
+        rows[0]["record_date"] = ""
+        rows[1].pop("imp_ann_date")
+        self.prepare_measurement_revision()
+        with mock.patch.object(E, "run_study", side_effect=AssertionError("no returns before preflight passes")):
+            dry = E.run_release(self.release_path)
+            self.assertEqual(dry["status"], "BLOCKED")
+            self.assertEqual(dry["returns_computed"], 0)
+            self.assertFalse(dry["alarm_saved"])
+            first = E.run_release(self.release_path, execute=True)
+            repeated = E.run_release(self.release_path, execute=True)
+        self.assertTrue(repeated["reused_existing_alarm"])
+        self.assertNotIn("horizon_summaries", first)
+        audit = first["non_implemented_dividend_audit"]
+        self.assertEqual(audit["disposition_counts"], {"AUDIT_ONLY_NO_ACCRUAL": 2, "BLOCKED": 2})
+        path = Path(first["alarm_path"])
+        self.assertFalse(path.with_name("result.json").exists())
+        alarm = json.loads(path.read_bytes())
+        self.assertEqual(alarm["schema_version"], "CandidateOutcomePreflightAlarm.v1")
+        self.assertEqual(alarm["non_implemented_dividend_audit"], audit)
+        self.assertNotIn("events", alarm)
+        alarm["non_implemented_dividend_audit"]["distinct_row_count"] = 99
+        alarm.pop("alarm_sha256")
+        alarm["alarm_sha256"] = canonical_sha256(alarm)
+        path.write_text(json.dumps(alarm), encoding="utf-8")
+        changed = path.read_bytes()
+        with self.assertRaisesRegex(E.StudyContractError, "saved preflight alarm mismatch"):
+            E.run_release(self.release_path, execute=True)
+        self.assertEqual(path.read_bytes(), changed)
+
+    def test_revised_policy_cannot_bypass_missing_or_corrupt_release_authorization(self):
+        for case in ("absent", "null", "cash_only_changed", "file_hash", "self_hash", "baseline_release", "baseline_protocol"):
+            with self.subTest(case=case):
+                self.prepare_release()
+                self.prepare_measurement_revision()
+                binding = self.release["measurement_authorization"]
+                assert isinstance(binding, dict)
+                if case in {"absent", "cash_only_changed"}:
+                    self.release.pop("measurement_authorization")
+                    if case == "cash_only_changed":
+                        self.rules.pop("non_implemented_dividend_policy")
+                    self.write_bound_inputs()
+                elif case == "null":
+                    self.release["measurement_authorization"] = None
+                    self.write_release()
+                elif case == "file_hash":
+                    binding["file_sha256"] = "f" * 64
+                    self.write_release()
+                elif case == "self_hash":
+                    self.authorization["authorization_sha256"] = "f" * 64
+                    self.authorization_path.write_text(json.dumps(self.authorization), encoding="utf-8")
+                    binding["file_sha256"] = hashlib.sha256(self.authorization_path.read_bytes()).hexdigest()
+                    self.write_release()
+                else:
+                    target = self.baseline_release_path if case == "baseline_release" else self.baseline_protocol_path
+                    target.write_text("{}", encoding="utf-8")
+                with mock.patch.object(E, "run_study") as calculate, mock.patch.object(E, "_write_result_exclusive") as write:
+                    with self.assertRaises(E.StudyContractError):
+                        E.run_release(self.release_path, execute=True)
+                calculate.assert_not_called()
+                write.assert_not_called()
+
+    def test_measurement_authorization_rejects_rehashed_scope_or_baseline_drift(self):
+        for case in ("input", "candidate", "scope", "approver", "policy", "relative", "cumulative", "cost",
+                     "source_lineage", "previous", "supersedes", "policy_authorization", "stage_policy"):
+            with self.subTest(case=case):
+                self.prepare_release()
+                self.prepare_measurement_revision()
+                if case == "input":
+                    self.authorization["input"]["candidate_receipt_sha256"] = "f" * 64
+                elif case == "candidate":
+                    self.authorization["candidate_owner_commit"] = "f" * 40
+                elif case == "scope":
+                    self.authorization["outcome_only"] = False
+                elif case == "approver":
+                    self.authorization["approved_by"] = "automatic"
+                elif case in {"relative", "cumulative"}:
+                    field = "max_relative_difference" if case == "relative" else "max_cumulative_settlement_difference_cny"
+                    changed = "0.000002" if case == "relative" else "0.02"
+                    self.rules["cash_precision_policy"][field] = changed
+                    self.authorization["approved_policies"]["cash_precision_policy"][field] = changed
+                elif case == "cost":
+                    self.rules["slippage_bps"] = "0"
+                elif case == "source_lineage":
+                    self.data["lineage"]["event_protocol_sha256"] = "f" * 64
+                elif case == "previous":
+                    self.rules["previous_event_protocol_sha256"] = "f" * 64
+                elif case == "supersedes":
+                    self.release["supersedes_release_sha256"] = "f" * 64
+                self.write_measurement_authorization()
+                if case in {"policy", "policy_authorization", "stage_policy"}:
+                    if case == "policy":
+                        self.rules["cash_precision_policy"]["max_absolute_per_share"] = "0.0002"
+                    elif case == "policy_authorization":
+                        self.rules["cash_precision_policy"]["authorization_sha256"] = "f" * 64
+                    else:
+                        self.rules["non_implemented_dividend_policy"]["allowed_stages"].pop()
+                    self.write_bound_inputs()
+                with mock.patch.object(E, "run_study") as calculate, mock.patch.object(E, "_write_result_exclusive") as write:
+                    with self.assertRaises(E.StudyContractError):
+                        E.run_release(self.release_path, execute=True)
+                calculate.assert_not_called()
+                write.assert_not_called()
+
+    def test_unchanged_legacy_protocol_with_previous_hash_needs_no_new_authorization(self):
+        self.rules["previous_event_protocol_sha256"] = "e" * 64
+        self.data["lineage"]["event_protocol_sha256"] = canonical_sha256(self.rules)
+        self.write_bound_inputs()
+        self.assertEqual(E.run_release(self.release_path)["status"], "DRY_RUN_VALIDATED")
+        self.assertNotIn("measurement_authorization", E.validate_release(self.release_path)["result_lineage"])
 
     def test_execution_is_saved_once_reused_and_new_release_has_own_directory(self):
         with mock.patch.object(E, "run_study", wraps=E.run_study) as calculate:
