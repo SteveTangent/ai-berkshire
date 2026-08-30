@@ -1,0 +1,21 @@
+{
+  "schema_version": "AsharePITCandidateReductionPolicy.v1",
+  "policy_id": "berkshire_quality_lexicographic_v1",
+  "authorized_at": "2026-08-30",
+  "authorization": "User approved a non-compensatory deterministic Top30 reducer inside the traceable Berkshire fork.",
+  "maximum_candidates": 30,
+  "eligible_status_priority": ["PASS_STRICT", "REVIEW_EXEMPT"],
+  "metric_priority": [
+    {"metric": "ten_year_average_roe", "direction": "descending"},
+    {"metric": "five_year_average_ocf_to_net_profit", "direction": "descending"},
+    {"metric": "five_year_adjusted_share_dilution", "direction": "ascending"}
+  ],
+  "numeric_precision": "upstream_screen_six_decimal_display",
+  "complete_economic_tie_break": "symbol_ascending_transport_only",
+  "selection_method": "strict_lexicographic_no_blending_no_slack",
+  "fill_from_reject_or_unknown": false,
+  "sector_quota": null,
+  "return_based_tuning_allowed": false,
+  "model_allowed": false,
+  "formal_purchase_enabled": false
+}
