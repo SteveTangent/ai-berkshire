@@ -1,0 +1,31 @@
+{
+  "schema_version": "AsharePITRecencyPolicy.v1",
+  "policy_id": "berkshire_annual_recency_development_v1",
+  "authorized_at": "2026-08-30",
+  "authorization": "Approved finite annual-recency comparison inside the Berkshire fork; original seven checks and eligibility identities remain unchanged.",
+  "maximum_candidates": 30,
+  "eligible_status_priority": ["PASS_STRICT", "REVIEW_EXEMPT"],
+  "recent_annual_years": 5,
+  "decimal_precision": 50,
+  "decimal_rounding": "ROUND_HALF_EVEN",
+  "baseline_numeric_precision": "upstream_screen_six_decimal_display",
+  "alternative_numeric_precision": "unrounded_decimal",
+  "secondary_ties": "original_cash_desc_dilution_asc_symbol_asc",
+  "annual_review_rule": "latest_roe_below_recent_median_and_latest_total_net_profit_below_previous",
+  "selection_method": "status_then_arm_statistic_lexicographic_no_blending",
+  "arms": [
+    {"arm_id": "ORIGINAL", "method": "original"},
+    {"arm_id": "MEAN5", "method": "mean"},
+    {"arm_id": "EWMA5_H1", "method": "ewma", "half_life_years": "1"},
+    {"arm_id": "EWMA5_H2", "method": "ewma", "half_life_years": "2"},
+    {"arm_id": "EWMA5_H3", "method": "ewma", "half_life_years": "3"},
+    {"arm_id": "MEDIAN5", "method": "median"},
+    {"arm_id": "LATEST1", "method": "latest"},
+    {"arm_id": "ANNUAL_REVIEW", "method": "annual_review"}
+  ],
+  "fill_from_reject_or_unknown": false,
+  "sector_quota": null,
+  "return_based_tuning_allowed": false,
+  "model_allowed": false,
+  "formal_purchase_enabled": false
+}
