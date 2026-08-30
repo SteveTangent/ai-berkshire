@@ -803,6 +803,20 @@ class TestStrictScreen(unittest.TestCase):
         self.assertEqual(result["results"][0]["status"], "UNKNOWN")
         self.assertEqual(result["data_attestation_status"], "EXTERNAL_PHASE3_REQUIRED")
 
+    def test_date_only_next_session_matches_reference_scan(self):
+        sessions = [S.datetime.fromisoformat(day + "T09:30:00+08:00") for day in ("2023-05-05", "2023-05-08", "2023-05-10")]
+        for published in ("2023-05-04", "2023-05-05", "2023-05-06", "2023-05-07", "2023-05-08", "2023-05-09", "2023-05-10", "2023-05-11"):
+            with self.subTest(published=published):
+                expected = [item for item in sessions if item.date() > date.fromisoformat(published)]
+                claimed = (expected[0] if expected else sessions[-1]).isoformat()
+                record = {"published_at": published, "publication_time_precision": "date", "observed_at": claimed, "available_from": claimed, "next_trading_session_open": claimed, "calendar_sha256": _SHA_A}
+                arguments = {"freeze_at": S.datetime.fromisoformat("2023-05-12T15:30:00+08:00"), "label": "test", "calendar_sessions": sessions, "calendar_sha256": _SHA_A}
+                if expected:
+                    self.assertEqual(S._validate_availability(record, **arguments), (expected[0], expected[0]))
+                else:
+                    with self.assertRaisesRegex(S.InputContractError, "no next session"):
+                        S._validate_availability(record, **arguments)
+
     def test_new_listing_without_pit_statement_type_is_unknown(self):
         payload = _package()
         company = payload["companies"][0]

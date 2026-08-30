@@ -19,6 +19,7 @@ import json
 import os
 import subprocess
 import sys
+from bisect import bisect_right
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_EVEN
@@ -754,12 +755,13 @@ def _validate_availability(
     ):
         raise InputContractError(f"{label}.calendar_sha256 does not match frozen calendar")
     if published_timestamp is None:
-        next_sessions = [item for item in calendar_sessions if item.date() > published_date]
-        if not next_sessions:
+        # The validated calendar is strictly sorted in one market timezone.
+        next_index = bisect_right(calendar_sessions, published_date, key=datetime.date)
+        if next_index == len(calendar_sessions):
             raise InputContractError(
                 f"{label} has no next session in the frozen calendar slice"
             )
-        next_open = next_sessions[0]
+        next_open = calendar_sessions[next_index]
         claimed_next_open = _aware_datetime(
             record.get("next_trading_session_open"),
             f"{label}.next_trading_session_open",
