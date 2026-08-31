@@ -3,7 +3,7 @@
 No selection, prices, costs, settlement rules, or statistics are implemented
 here.  ``build_arm_input`` creates a NEW input, never edits an old release.
 ``measure_arm`` is dry-run by default and delegates every economic calculation
-to the unchanged candidate-event engine.  The caller owns artifact file hashes,
+to the explicitly released candidate-event engine.  The caller owns artifact file hashes,
 user authorization, immutable publication, and candidate/data-production receipts.
 
 Release contract (all hashes use the engine's ASCII canonical JSON):
@@ -22,7 +22,7 @@ Authorization contract:
   candidate_owner_commit, source_input_sha256, approved_measurements=[{
     arm_id, sample_mode, input_sha256, candidate_artifacts_sha256,
     protocol_body_sha256}], authorization_sha256.
-``protocol_body_sha256`` removes ONLY the two nested policy authorization
+``protocol_body_sha256`` removes ONLY the nested policy authorization
 hashes, not the policies, evidence sets, or any economic parameter.  This
 avoids circular hashing and does not transplant an old authorization's scope.
 Additional descriptive release/authorization fields are hash-bound too.
@@ -47,7 +47,11 @@ SAMPLE_SIZES = {"smoke2": 2, "pilot20": 20}
 ENGINE_PATH = "tools/a_share_candidate_event_study.py"
 CODE_FILES = frozenset((ENGINE_PATH, "tools/a_share_pit_recency_measurement.py",
                         "tests/test_a_share_pit_recency_measurement.py"))
-POLICY_KEYS = ("cash_precision_policy", "non_implemented_dividend_policy")
+REVISION_CODE_FILES = CODE_FILES | {"tests/test_a_share_candidate_event_study.py"}
+REVISION_SCHEMA = "BerkshirePreEntryGiftMeasurementRevision.v1"
+POLICY_KEYS = ("cash_precision_policy", "non_implemented_dividend_policy", "pre_entry_share_gift_policy")
+LOCAL_PLACEHOLDER_CODES = frozenset(("DAILY_PATH_INCOMPLETE", "LIMIT_ROW_MISSING", "PRE_ENTRY_CLOSE_MISSING",
+                                    "DIVIDEND_ROWS_MISSING", "INVALID_DATE"))
 EVIDENCE_ORDERS = {
     "suspension_evidence": ("ts_code", "trade_date", "raw_row_sha256"),
     "missing_suspension_evidence": ("ts_code", "trade_date", "provider_response_sha256"),
@@ -64,7 +68,7 @@ def _self_hash(value: dict[str, Any], field: str) -> str:
 
 
 def protocol_body_sha256(protocol: dict[str, Any]) -> str:
-    """All protocol content except the two outcome-policy authorization links."""
+    """All protocol content except outcome-policy authorization links."""
     body = copy.deepcopy(protocol)
     for key in POLICY_KEYS:
         if isinstance(body.get(key), dict):
@@ -82,6 +86,62 @@ def _economic_protocol(protocol: dict[str, Any]) -> dict[str, Any]:
         if isinstance(body.get(key), dict):
             body[key].pop("authorization_sha256", None)
     return body
+
+
+def _validate_measurement_revision(protocol: dict[str, Any], baseline: dict[str, Any],
+                                   release: dict[str, Any], authorization: dict[str, Any]) -> bool:
+    """Allow only an explicit horizon amendment and the narrowly evidenced repair."""
+    revision = authorization.get("measurement_revision")
+    current, original = _economic_protocol(protocol), _economic_protocol(baseline)
+    if revision is None:
+        _check("measurement_revision_sha256" not in release and current == original, "economic protocol changed")
+        return False
+    _check(isinstance(revision, dict) and revision.get("schema_version") == REVISION_SCHEMA
+           and revision.get("approved_by") == "user" and revision.get("outcome_only") is True
+           and revision.get("candidate_membership_or_order_modified") is False
+           and revision.get("source_values_modified") is False
+           and revision.get("allowed_protocol_changes") == ["horizons_sessions", "pre_entry_share_gift_policy"],
+           "unapproved measurement revision")
+    _check(revision.get("candidate_owner_commit") == release["candidate_owner_commit"]
+           and revision.get("baseline_engine") == release["baseline_engine"]
+           and revision.get("baseline_protocol_sha256") == canonical_sha256(baseline)
+           and release.get("measurement_revision_sha256") == canonical_sha256(revision), "measurement revision binding drift")
+    _check(current.get("horizons_sessions") == revision.get("horizons_sessions")
+           and current.get("pre_entry_share_gift_policy") == revision.get("pre_entry_share_gift_policy"),
+           "unapproved horizon or pre-entry gift interpretation")
+    _check(revision.get("placeholder_policy") == {
+        "maximum_unresolved_companies": 1, "unknown_return": None,
+        "complete_aggregate_when_missing": False, "second_company_or_structural_error": "STOP",
+        "local_error_codes": sorted(LOCAL_PLACEHOLDER_CODES)}, "unapproved placeholder scope")
+    current["horizons_sessions"] = original["horizons_sessions"]
+    current.pop("pre_entry_share_gift_policy", None)
+    _check(current == original, "economic protocol changed beyond the approved measurement revision")
+    return True
+
+
+def local_placeholder_issues(run: dict[str, Any], revision: dict[str, Any] | None) -> list[dict[str, Any]] | None:
+    """Isolate missing local outcomes, never core/preflight/precision errors or zeros.
+
+    The caller must enforce the ONE-company budget across the entire batch,
+    including persisted results on resume. Original results remain BLOCKED.
+    """
+    if revision is None or run.get("status") != "BLOCKED" or run.get("alarms"):
+        return None
+    result = run.get("result", {})
+    if result.get("execution_error") or not result.get("events"):
+        return None
+    rows = [row for row in result["events"] if row.get("status") == "BLOCKED"]
+    if not rows:
+        return None
+    for row in rows:
+        blocker = row.get("blocker") or {}
+        code, detail = blocker.get("code"), blocker.get("detail", "")
+        if code not in LOCAL_PLACEHOLDER_CODES or (code == "INVALID_DATE" and not str(detail).startswith("dividend.")):
+            return None
+        if row.get("net_return") is not None or not isinstance(row.get("symbol"), str):
+            return None
+    return [{key: copy.deepcopy(row.get(key)) for key in ("as_of", "symbol", "horizon_sessions", "blocker", "net_return")}
+            for row in rows]
 
 
 def evidence_hashes(payload: dict[str, Any]) -> dict[str, str]:
@@ -232,7 +292,7 @@ def validate_arm_release(payload: dict[str, Any], protocol: dict[str, Any], rele
                           ("candidate_artifacts_sha256", lineage.get("candidate_artifacts_sha256")),
                           ("measurement_authorization_sha256", auth_sha)):
         _check(E._sha(expected) and release.get(key) == expected, f"release binding mismatch: {key}")
-    _check(_economic_protocol(protocol) == _economic_protocol(baseline_protocol), "economic protocol changed")
+    revised = _validate_measurement_revision(protocol, baseline_protocol, release, authorization)
     _check(authorization.get("schema_version") == AUTHORIZATION_SCHEMA and authorization.get("approved_by") == "user"
            and authorization.get("outcome_only") is True and authorization.get("candidate_owner_commit") == owner
            and authorization.get("source_input_sha256") == lineage["source_input_sha256"],
@@ -274,7 +334,8 @@ def validate_arm_release(payload: dict[str, Any], protocol: dict[str, Any], rele
            and execution.get("upstream_repository") == E.UPSTREAM_REPOSITORY
            and execution.get("upstream_commit") == E.UPSTREAM_COMMIT, "fork execution identity mismatch")
     assert isinstance(commit, str)
-    _check(isinstance(hashes, dict) and set(hashes) == CODE_FILES, "measurement code hashes incomplete")
+    code_files = REVISION_CODE_FILES if revised else CODE_FILES
+    _check(isinstance(hashes, dict) and set(hashes) == code_files, "measurement code hashes incomplete")
     root = (repository_root or Path(__file__).resolve().parents[1]).resolve()
     _check(E._git_output(root, "rev-parse", "HEAD").decode().strip() == commit, "execution HEAD mismatch")
     _check(E._git_output(root, "config", "--get", "remote.origin.url").decode().strip() in E.ACCEPTED_ORIGIN_URLS,
@@ -285,15 +346,16 @@ def validate_arm_release(payload: dict[str, Any], protocol: dict[str, Any], rele
         E._git_output(root, "merge-base", "--is-ancestor", ancestor, commit)
     _check(not E._git_output(root, "status", "--porcelain=v1", "-z", "--untracked-files=no"), "tracked fork is dirty")
     changed = E._git_output(root, "diff", "--name-only", "--no-renames", "-z", f"{owner}..{commit}", "--")
-    _check(set(filter(None, changed.decode().split("\0"))) <= CODE_FILES - {ENGINE_PATH},
+    _check(set(filter(None, changed.decode().split("\0"))) <= (code_files if revised else code_files - {ENGINE_PATH}),
            "candidate code changed after frozen owner")
     assert isinstance(hashes, dict)
-    for path in CODE_FILES:
+    for path in code_files:
         _check(E._sha(hashes[path]) and hashlib.sha256(E._bounded_file(root / path, E.MAX_COMPRESSED_BYTES)).hexdigest() == hashes[path]
                and hashlib.sha256(E._git_output(root, "show", f"{commit}:{path}")).hexdigest() == hashes[path],
                f"live/committed measurement code mismatch: {path}")
-    _check(engine.get("file_sha256") == hashes[ENGINE_PATH]
-           == hashlib.sha256(E._git_output(root, "show", f"{engine['commit']}:{ENGINE_PATH}")).hexdigest(),
+    _check(engine.get("file_sha256") == hashlib.sha256(E._git_output(root, "show", f"{engine['commit']}:{ENGINE_PATH}")).hexdigest(),
+           "original economic engine reference drift")
+    _check(revised or engine.get("file_sha256") == hashes[ENGINE_PATH],
            "economic engine differs from the original frozen implementation")
     return {"release": release, "input": payload, "protocol": protocol,
             "result_lineage": {"release_sha256": release_sha, "execution_fork": execution,

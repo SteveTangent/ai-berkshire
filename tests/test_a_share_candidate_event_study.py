@@ -228,6 +228,23 @@ def resumption_fixture():
     return data, rules, raw, evidence
 
 
+def pre_entry_gift_fixture():
+    data = payload(start="2022-06-03", session_count=140)
+    rules = protocol(horizons=[30, 60, 90, 120])
+    raw = {"ts_code": "600001.SH", "div_proc": "实施", "ann_date": "20170322",
+           "record_date": "20170505", "ex_date": None, "pay_date": None, "div_listdate": "20170719",
+           "cash_div_tax": "0", "stk_div": "0.388", "stk_bo_rate": "0.388", "stk_co_rate": None}
+    security(data)["dividend"].append(raw)
+    proof = {"ts_code": raw["ts_code"], "raw_row_sha256": canonical_sha256(raw),
+             "record_date": raw["record_date"], "completed_date": "20170719", "source_publication_date": "20170712",
+             "source_document_sha256": "d" * 64, "source_url": "https://example.test/synthetic-issuer-gift.pdf",
+             "action_type": "shareholder_performance_compensation_gift", "total_share_capital_unchanged": True}
+    rules["pre_entry_share_gift_policy"] = {
+        "schema_version": "PreEntryCompletedShareholderGiftPolicy.v1", "approved_by": "user", "outcome_only": True,
+        "authorization_sha256": "e" * 64, "approved_events": [proof]}
+    return data, rules, raw, proof
+
+
 class CandidateEventStudyTests(unittest.TestCase):
     def first_event(self, data=None, rules=None):
         return E.run_study(data or payload(), rules or protocol())["events"][0]
@@ -241,6 +258,157 @@ class CandidateEventStudyTests(unittest.TestCase):
         self.assertLess(Decimal(event["net_return"]), 0)
         self.assertEqual(event["planned_entry_date"], "20230823")
         self.assertEqual(event["planned_exit_date"], "20230830")
+
+    def test_unapproved_pre_entry_gift_missing_ex_date_keeps_original_block(self):
+        data, rules, _, _ = pre_entry_gift_fixture()
+        rules.pop("pre_entry_share_gift_policy")
+        study = E.run_study(data, rules)
+        self.assertEqual(study["status_counts"], {"BLOCKED": 4})
+        self.assertEqual(study["blocked_event_reason_counts"], {"INVALID_DATE": 4})
+        self.assertNotIn("pre_entry_share_gift_audit", study)
+        self.assertTrue(all(row["period_equal_weight_means"] is None for row in study["horizon_summaries"]))
+
+    def test_approved_pre_entry_gifts_preserve_in_period_cash_and_all_input_bytes(self):
+        data, rules, raw, proof = pre_entry_gift_fixture()
+        second = {**raw, "ann_date": "20180316", "record_date": "20180327", "div_listdate": "20180518",
+                  "stk_div": "0.0335", "stk_bo_rate": "0.0335"}
+        security(data)["dividend"].append(second)
+        rules["pre_entry_share_gift_policy"]["approved_events"].append({
+            **proof, "record_date": second["record_date"], "completed_date": second["div_listdate"],
+            "source_publication_date": "20180511", "raw_row_sha256": canonical_sha256(second)})
+        normal = add_action(data, cash="0.15")
+        self.assertEqual(normal["ex_date"], "20220609")
+        price_from(data, 4, "9.85")
+        control = copy.deepcopy(data)
+        security(control)["dividend"] = [copy.deepcopy(normal)]
+        control_rules = copy.deepcopy(rules)
+        control_rules.pop("pre_entry_share_gift_policy")
+        expected = E.run_study(control, control_rules)
+        before = canonical_sha256(data), canonical_sha256(rules)
+        study = E.run_study(data, rules)
+        self.assertEqual(study["status"], "COMPLETED")
+        self.assertEqual({key: value for key, value in study.items() if key != "pre_entry_share_gift_audit"}, expected)
+        self.assertEqual(study["event_count"], 4)
+        self.assertTrue(all(Decimal(event["cash_dividend_gross"]) == 15 for event in study["events"]))
+        self.assertTrue(all(len(event["corporate_actions"]) == 1 and event["exit_shares"] == "100" for event in study["events"]))
+        audit = study["pre_entry_share_gift_audit"]
+        self.assertEqual(audit["eligible_period_candidate_raw_row_count"], 2)
+        self.assertEqual([row["raw_row_sha256"] for row in audit["rows"]], [canonical_sha256(raw), canonical_sha256(second)])
+        self.assertTrue(all(row["disposition"] == "eligible_outside_holding_period" for row in audit["rows"]))
+        self.assertEqual((canonical_sha256(data), canonical_sha256(rules)), before)
+        self.assertIsNone(raw["ex_date"])
+        self.assertIsNone(raw["stk_co_rate"])
+
+    def test_pre_entry_gift_conflicts_or_in_period_facts_never_skip_original_checks(self):
+        for case in ("in_period_record", "entry_day_record", "late_completion", "late_publication", "entry_day_publication",
+                     "wrong_hash", "wrong_symbol", "conflicting_record", "nonzero_cash", "missing_cash", "negative_cash",
+                     "zero_stock", "negative_stock", "wrong_stage", "late_listing", "entry_day_listing", "listing_before_completion",
+                     "invalid_listing", "conflicting_ex_date"):
+            with self.subTest(case=case):
+                data, rules, raw, proof = pre_entry_gift_fixture()
+                entry = data["calendar_sessions"][1]
+                if case in {"in_period_record", "entry_day_record"}:
+                    raw["record_date"] = proof["record_date"] = "20220608" if case == "in_period_record" else entry
+                    proof["completed_date"] = raw["div_listdate"] = "20220609"
+                elif case == "late_completion":
+                    proof["completed_date"] = raw["div_listdate"] = "20220609"
+                elif case in {"late_publication", "entry_day_publication"}:
+                    proof["source_publication_date"] = "20220609" if case == "late_publication" else entry
+                elif case == "wrong_symbol":
+                    proof["ts_code"] = "600002.SH"
+                elif case == "conflicting_record":
+                    proof["record_date"] = "20170504"
+                elif case in {"nonzero_cash", "missing_cash", "negative_cash"}:
+                    raw["cash_div_tax"] = {"nonzero_cash": "0.01", "missing_cash": None, "negative_cash": "-1"}[case]
+                elif case in {"zero_stock", "negative_stock"}:
+                    raw["stk_div"] = "0" if case == "zero_stock" else "-1"
+                elif case == "wrong_stage":
+                    raw["div_proc"] = "UNKNOWN_GIFT"
+                elif case in {"late_listing", "entry_day_listing", "listing_before_completion", "invalid_listing"}:
+                    raw["div_listdate"] = {"late_listing": "20220609", "entry_day_listing": entry,
+                                           "listing_before_completion": "20170718", "invalid_listing": "broken"}[case]
+                elif case == "conflicting_ex_date":
+                    raw["ex_date"] = "20220609"
+                proof["raw_row_sha256"] = "f" * 64 if case == "wrong_hash" else canonical_sha256(raw)
+                study = E.run_study(data, rules)
+                self.assertEqual(study["status"], "BLOCKED")
+                self.assertEqual(study["event_count"], 4)
+                self.assertEqual(study["pre_entry_share_gift_audit"]["rows"], [])
+                self.assertTrue(all(row["period_equal_weight_means"] is None for row in study["horizon_summaries"]))
+
+    def test_invalid_pre_entry_gift_policy_fails_before_any_event(self):
+        for case in ("null", "schema", "approval", "outcome_scope", "authorization", "empty_events", "duplicate", "extra_field",
+                     "source_hash", "source_url", "event_hash", "action_type", "capital_changed", "missing_field",
+                     "invalid_date", "completion_before_record"):
+            with self.subTest(case=case):
+                data, rules, _, proof = pre_entry_gift_fixture()
+                policy = rules["pre_entry_share_gift_policy"]
+                if case == "null":
+                    rules["pre_entry_share_gift_policy"] = None
+                elif case in {"schema", "approval", "outcome_scope", "authorization"}:
+                    key = {"schema": "schema_version", "approval": "approved_by", "outcome_scope": "outcome_only", "authorization": "authorization_sha256"}[case]
+                    policy[key] = False if case == "outcome_scope" else "invalid"
+                elif case == "empty_events":
+                    policy["approved_events"] = []
+                elif case == "duplicate":
+                    policy["approved_events"].append(copy.deepcopy(proof))
+                elif case == "extra_field":
+                    policy["skip_all_old_rows"] = True
+                elif case in {"source_hash", "source_url", "event_hash", "action_type"}:
+                    proof[{"source_hash": "source_document_sha256", "source_url": "source_url", "event_hash": "raw_row_sha256", "action_type": "action_type"}[case]] = "bad"
+                elif case == "capital_changed":
+                    proof["total_share_capital_unchanged"] = False
+                elif case == "missing_field":
+                    proof.pop("record_date")
+                elif case == "invalid_date":
+                    proof["source_publication_date"] = "20170230"
+                else:
+                    proof["completed_date"] = "20170504"
+                with mock.patch.object(E, "_event", side_effect=AssertionError("invalid policy must not evaluate events")):
+                    with self.assertRaises(E.StudyContractError):
+                        E.run_study(data, rules)
+
+    def test_pre_entry_gift_audit_is_eligibility_not_a_false_claim_of_execution(self):
+        data, rules, _, _ = pre_entry_gift_fixture()
+        row(data, "daily", 1)["vol"] = "0"
+        with mock.patch.object(E, "_actions", side_effect=AssertionError("unfilled entry must not evaluate actions")):
+            study = E.run_study(data, rules)
+        self.assertEqual(study["status_counts"], {"ENTRY_NOT_EXECUTED_CASH": 4})
+        audit = study["pre_entry_share_gift_audit"]
+        self.assertEqual(audit["eligible_period_candidate_raw_row_count"], 1)
+        self.assertIn("not proof", audit["counting_basis"])
+        self.assertTrue(all(event["actual_entry_date"] is None for event in study["events"]))
+
+    def test_saved_pre_entry_gift_audit_is_rebuilt_and_tamper_rejected_without_repricing(self):
+        data, rules, _, _ = pre_entry_gift_fixture()
+        result = E.run_study(data, rules)
+        result.update(lineage={"synthetic": "gift-test"}, paper_only=True)
+        result["result_sha256"] = canonical_sha256(result)
+        context = {"input": data, "protocol": rules, "result_lineage": result["lineage"]}
+        with mock.patch.object(E, "run_study", side_effect=AssertionError("saved audit must not reprice")):
+            E._validate_saved_result(result, context)
+            for case in ("missing", "empty", "source", "count", "entry_date", "disposition"):
+                with self.subTest(case=case):
+                    bad = copy.deepcopy(result)
+                    audit = bad["pre_entry_share_gift_audit"]
+                    if case == "missing":
+                        bad.pop("pre_entry_share_gift_audit")
+                    elif case == "empty":
+                        audit["rows"] = []
+                    elif case == "count":
+                        audit["eligible_period_candidate_raw_row_count"] = 0
+                    else:
+                        audit["rows"][0][{"source": "source_document_sha256", "entry_date": "planned_entry_date", "disposition": "disposition"}[case]] = "changed"
+                    bad.pop("result_sha256")
+                    bad["result_sha256"] = canonical_sha256(bad)
+                    with self.assertRaisesRegex(E.StudyContractError, "saved pre-entry share gift audit mismatch"):
+                        E._validate_saved_result(bad, context)
+        clean = payload()
+        clean_result = E.run_study(clean, protocol())
+        clean_result.update(lineage={}, paper_only=True, pre_entry_share_gift_audit=result["pre_entry_share_gift_audit"])
+        clean_result["result_sha256"] = canonical_sha256(clean_result)
+        with self.assertRaisesRegex(E.StudyContractError, "unapproved pre-entry share gift"):
+            E._validate_saved_result(clean_result, {"input": clean, "protocol": protocol(), "result_lineage": {}})
 
     def test_cash_ex_dividend_and_late_receivable_are_not_double_counted(self):
         data = payload()

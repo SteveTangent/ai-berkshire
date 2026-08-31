@@ -579,9 +579,99 @@ def _non_implemented_dividend_audit(payload: dict[str, Any], policy: dict[str, A
             "counting_basis": "distinct input (symbol, raw_row_sha256), not event or horizon occurrences", "rows": ordered}
 
 
+def _pre_entry_share_gift_policy(protocol: dict[str, Any]) -> dict[str, Any] | None:
+    if "pre_entry_share_gift_policy" not in protocol:
+        return None
+    policy = protocol["pre_entry_share_gift_policy"]
+    code = "INVALID_PRE_ENTRY_SHARE_GIFT_POLICY"
+    _need(isinstance(policy, dict) and set(policy) == {
+        "schema_version", "approved_by", "outcome_only", "authorization_sha256", "approved_events"}, code, "exact policy fields required")
+    assert isinstance(policy, dict)
+    _need(policy.get("schema_version") == "PreEntryCompletedShareholderGiftPolicy.v1"
+          and policy.get("approved_by") == "user" and policy.get("outcome_only") is True
+          and _sha(policy.get("authorization_sha256")), code, "schema/approval/outcome scope")
+    records = policy.get("approved_events")
+    _need(isinstance(records, list) and bool(records), code, "explicit approved events required")
+    assert isinstance(records, list)
+    identities = []
+    for record in records:
+        _need(isinstance(record, dict) and set(record) == {
+            "ts_code", "raw_row_sha256", "record_date", "completed_date", "source_publication_date",
+            "source_document_sha256", "source_url", "action_type", "total_share_capital_unchanged"}, code, "exact event fields required")
+        _need(isinstance(record.get("ts_code"), str)
+              and re.fullmatch(r"(?:60\d{4}\.SH|00\d{4}\.SZ)", record["ts_code"]) is not None
+              and _sha(record.get("raw_row_sha256")) and _sha(record.get("source_document_sha256"))
+              and isinstance(record.get("source_url"), str)
+              and re.fullmatch(r"https?://[^/\s]+/\S+", record["source_url"]) is not None
+              and record.get("action_type") == "shareholder_performance_compensation_gift"
+              and record.get("total_share_capital_unchanged") is True, code, "event identity/source/type")
+        for key in ("record_date", "completed_date", "source_publication_date"):
+            _day(record.get(key), f"pre_entry_share_gift_policy.{key}")
+        _need(record["completed_date"] >= record["record_date"], code, "completion precedes registration")
+        identities.append((record["ts_code"], record["raw_row_sha256"]))
+    _need(len(identities) == len(set(identities)), code, "duplicate approved event")
+    return policy
+
+
+def _pre_entry_share_gift_row(raw: dict[str, Any], symbol: str, entry: str,
+                             policy: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Classify only explicitly evidenced gifts fully completed before acquisition."""
+    if policy is None or raw.get("ts_code") != symbol:
+        return None
+    proof = next((item for item in policy["approved_events"]
+                  if item["ts_code"] == symbol and item["raw_row_sha256"] == _canonical_sha256(raw)), None)
+    if proof is None or raw.get("div_proc") != "实施" or raw.get("record_date") != proof["record_date"]:
+        return None
+    try:
+        if _number(raw.get("cash_div_tax"), "gift.cash_div_tax") != 0:
+            return None
+        _number(raw.get("stk_div"), "gift.stk_div", positive=True)
+        if any(proof[key] >= entry for key in ("record_date", "completed_date", "source_publication_date")):
+            return None
+        listed = raw.get("div_listdate")
+        if listed is not None:
+            _day(listed, "gift.div_listdate")
+            if not proof["completed_date"] <= listed < entry:
+                return None
+        # A conflicting explicit ex-date is never hidden by a missing-ex-date repair.
+        if raw.get("ex_date") is not None:
+            _day(raw["ex_date"], "gift.ex_date")
+            if raw["ex_date"] >= entry:
+                return None
+    except OutcomeBlocked:
+        return None  # Inapplicable/conflicting rows keep the original action validation.
+    return {**proof, "div_listdate": listed, "disposition": "eligible_outside_holding_period"}
+
+
+def _pre_entry_share_gift_audit(payload: dict[str, Any], protocol: dict[str, Any]) -> dict[str, Any] | None:
+    policy = _pre_entry_share_gift_policy(protocol)
+    if policy is None:
+        return None
+    sessions, rows = payload["calendar_sessions"], []
+    for period in payload["periods"]:
+        entry_index = sessions.index(period["as_of"]) + 1
+        if entry_index >= len(sessions):
+            continue
+        entry = sessions[entry_index]
+        for candidate in period["candidates"]:
+            symbol = candidate["symbol"]
+            security = payload["securities"].get(symbol)
+            raw_rows = security.get("dividend") if isinstance(security, dict) else None
+            for index, raw in enumerate(raw_rows if isinstance(raw_rows, list) else []):
+                eligible = _pre_entry_share_gift_row(raw, symbol, entry, policy) if isinstance(raw, dict) else None
+                if eligible is not None:
+                    rows.append({"as_of": period["as_of"], "candidate_rank": _candidate_rank(candidate),
+                                 "planned_entry_date": entry, "raw_row_index": index, **eligible})
+    return {"policy_sha256": _canonical_sha256(policy), "authorization_sha256": policy["authorization_sha256"],
+            "raw_inputs_unchanged": True, "eligible_period_candidate_raw_row_count": len(rows),
+            "counting_basis": "period/candidate/raw row; eligibility only, not proof that an entry filled or _actions ran",
+            "rows": rows}
+
+
 def _actions(security: dict[str, Any], symbol: str, entry: str, exit_day: str,
              approved_facts: dict[str, dict[str, Any]],
-             non_implemented_policy: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+             non_implemented_policy: dict[str, Any] | None = None,
+             pre_entry_share_gift_policy: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     _coverage(security, "dividend", entry)
     rows = security.get("dividend")
     _need(isinstance(rows, list), "DIVIDEND_ROWS_MISSING", symbol)
@@ -597,6 +687,8 @@ def _actions(security: dict[str, Any], symbol: str, entry: str, exit_day: str,
         if non_implemented is not None:
             _need(non_implemented["disposition"] == "AUDIT_ONLY_NO_ACCRUAL", "NON_IMPLEMENTED_DIVIDEND_CONFLICT",
                   json.dumps(non_implemented, sort_keys=True))
+            continue
+        if _pre_entry_share_gift_row(raw, symbol, entry, pre_entry_share_gift_policy) is not None:
             continue
         record, ex_day = raw.get("record_date"), raw.get("ex_date")
         # Future/old dated actions cannot change an already closed event.
@@ -909,7 +1001,7 @@ def _event(period: dict[str, Any], candidate: dict[str, Any], horizon: int,
             if unavailable:
                 continue
             actions = _actions(security, symbol, entry, actual_exit, indexed["corporate_action_evidence"],
-                               protocol.get("non_implemented_dividend_policy"))
+                               protocol.get("non_implemented_dividend_policy"), protocol.get("pre_entry_share_gift_policy"))
             try:
                 settlement = _settle_actions(actions, entry, actual_exit, shares, protocol, scenario)
             except OutcomeBlocked as exc:
@@ -1070,6 +1162,7 @@ def _validate(payload: Any, protocol: Any) -> list[str]:
             _need(protocol.get(key) == value, "UNSUPPORTED_PROTOCOL", key)
         _cash_precision_policy(protocol)
         _non_implemented_dividend_policy(protocol)
+        _pre_entry_share_gift_policy(protocol)
         _need(protocol.get("benchmark_symbol") == "000300.SH", "UNSUPPORTED_PROTOCOL", "benchmark_symbol")
         _day(protocol.get("cutoff_date"), "cutoff_date")
         _day(protocol.get("dividend_tax_effective_from"), "dividend_tax_effective_from")
@@ -1193,6 +1286,7 @@ def run_study(payload: dict[str, Any], protocol: dict[str, Any]) -> dict[str, An
         payload, protocol, symbols, suspension_rows)
     action_facts, corporate_action_evidence_audit = _approved_action_facts(payload, protocol, symbols)
     non_implemented_audit = _non_implemented_dividend_audit(payload, protocol.get("non_implemented_dividend_policy"), symbols)
+    pre_entry_gift_audit = _pre_entry_share_gift_audit(payload, protocol)
     precision_preflight = corporate_action_evidence_audit.get("cash_precision_preflight")
     if precision_preflight and precision_preflight["alarms"]:
         raise StudyContractError("CASH_PRECISION_PREFLIGHT_BLOCKED: " + json.dumps(precision_preflight, sort_keys=True))
@@ -1259,6 +1353,8 @@ def run_study(payload: dict[str, Any], protocol: dict[str, Any]) -> dict[str, An
         result["cash_precision_audit"] = {"preflight": precision_preflight, "summary": _precision_warning_summary(events, precision_preflight)}
     if non_implemented_audit is not None:
         result["non_implemented_dividend_audit"] = non_implemented_audit
+    if pre_entry_gift_audit is not None:
+        result["pre_entry_share_gift_audit"] = pre_entry_gift_audit
     return result
 
 
@@ -1670,6 +1766,12 @@ def _validate_saved_result(result: dict[str, Any], context: dict[str, Any]) -> N
                        "saved non-implemented dividend audit mismatch; refusing overwrite")
     else:
         _release_check("non_implemented_dividend_audit" not in result, "saved result includes an unapproved non-implemented dividend policy")
+    pre_entry_gift_audit = _pre_entry_share_gift_audit(context["input"], context["protocol"])
+    if pre_entry_gift_audit is not None:
+        _release_check(_artifact_sha256(result.get("pre_entry_share_gift_audit")) == _artifact_sha256(pre_entry_gift_audit),
+                       "saved pre-entry share gift audit mismatch; refusing overwrite")
+    else:
+        _release_check("pre_entry_share_gift_audit" not in result, "saved result includes an unapproved pre-entry share gift policy")
     if result.get("execution_error"):
         _release_check(result.get("status") == "BLOCKED" and not events and result.get("event_count") == 0,
                        "invalid saved execution error")
@@ -1773,6 +1875,9 @@ def run_release(release_path: Path, *, execute: bool = False) -> dict[str, Any]:
                       "model_calls_made": 0, "network_calls_made": 0, "formal_purchase_enabled": False}
             if non_implemented is not None:
                 result["non_implemented_dividend_audit"] = non_implemented
+            pre_entry_gift_audit = _pre_entry_share_gift_audit(context["input"], context["protocol"])
+            if pre_entry_gift_audit is not None:
+                result["pre_entry_share_gift_audit"] = pre_entry_gift_audit
         result["lineage"], result["paper_only"] = context["result_lineage"], True
         result["result_sha256"] = _artifact_sha256(result)
         _validate_saved_result(result, context)

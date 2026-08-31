@@ -121,6 +121,37 @@ def fake_git(root, *arguments):
     raise AssertionError(arguments)
 
 
+def measurement_revision(baseline, engine):
+    policy = copy.deepcopy(_fixture.pre_entry_gift_fixture()[1]["pre_entry_share_gift_policy"])
+    policy.pop("authorization_sha256")
+    return {"schema_version": M.REVISION_SCHEMA, "approved_by": "user", "authorization_date": "2026-08-31",
+            "outcome_only": True, "candidate_membership_or_order_modified": False, "source_values_modified": False,
+            "allowed_protocol_changes": ["horizons_sessions", "pre_entry_share_gift_policy"],
+            "candidate_owner_commit": OWNER, "baseline_engine": engine,
+            "baseline_protocol_sha256": M.canonical_sha256(baseline), "horizons_sessions": [30, 60, 90, 120],
+            "pre_entry_share_gift_policy": policy, "placeholder_policy": {
+                "maximum_unresolved_companies": 1, "unknown_return": None, "complete_aggregate_when_missing": False,
+                "second_company_or_structural_error": "STOP", "local_error_codes": sorted(M.LOCAL_PLACEHOLDER_CODES)}}
+
+
+def revised_fixture():
+    data, rules, release, auth, baseline = released_fixture()
+    revision = measurement_revision(baseline, release["baseline_engine"])
+    rules["horizons_sessions"] = revision["horizons_sessions"]
+    rules["pre_entry_share_gift_policy"] = copy.deepcopy(revision["pre_entry_share_gift_policy"])
+    auth["measurement_revision"] = revision
+    auth["approved_measurements"][0]["protocol_body_sha256"] = M.protocol_body_sha256(rules)
+    seal(auth, "authorization_sha256")
+    for key in M.POLICY_KEYS:
+        if key in rules:
+            rules[key]["authorization_sha256"] = auth["authorization_sha256"]
+    release.update(protocol_sha256=M.canonical_sha256(rules), measurement_authorization_sha256=auth["authorization_sha256"],
+                   measurement_revision_sha256=M.canonical_sha256(revision), code_files_sha256={
+                       path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in M.REVISION_CODE_FILES})
+    seal(release, "release_sha256")
+    return data, rules, release, auth, baseline
+
+
 class RecencyMeasurementTests(unittest.TestCase):
     def setUp(self):
         patcher = mock.patch.object(E, "_git_output", side_effect=fake_git)
@@ -366,6 +397,58 @@ class RecencyMeasurementTests(unittest.TestCase):
         seal(reference, "result_sha256")
         with self.assertRaisesRegex(E.StudyContractError, "exact reproduction failed"):
             M.reproduce_baseline(original, baseline, reference, execute=True)
+
+    def test_explicit_revision_four_horizons_only_and_saved_reuse(self):
+        args = revised_fixture()
+        with mock.patch.object(E, "run_study", side_effect=AssertionError("dry run must not price")):
+            self.assertEqual(M.measure_arm(*args)["status"], "DRY_RUN_VERIFIED")
+        run = M.measure_arm(*args, execute=True)
+        self.assertEqual(run["expected_event_count"], 240)
+        self.assertEqual(run["status"], "COMPLETED")
+        self.assertIn("pre_entry_share_gift_audit", run["result"])
+        with mock.patch.object(E, "run_study", side_effect=AssertionError("reuse must not price")):
+            self.assertTrue(M.measure_arm(*args, execute=True, existing_result=run["result"])["reused_existing_result"])
+
+    def test_revision_cannot_change_costs_time_candidates_or_tolerance(self):
+        for field, value in (("slippage_bps", "0"), ("shares_per_event", 200), ("commission_rate", "0"),
+                             ("cutoff_date", "20991231"), ("maximum_exit_delay_sessions", 5),
+                             ("reference_price_tolerance_ticks", "99"), ("horizons_sessions", [30, 60])):
+            with self.subTest(field=field):
+                data, rules, release, auth, baseline = revised_fixture()
+                rules[field] = value
+                release["protocol_sha256"] = M.canonical_sha256(rules)
+                seal(release, "release_sha256")
+                with self.assertRaises(E.StudyContractError):
+                    M.measure_arm(data, rules, release, auth, baseline, execute=True)
+
+    def test_revision_does_not_allow_candidate_code_changes_or_unbound_original_engine(self):
+        args = revised_fixture()
+        def changed_git(root, *arguments):
+            if arguments[0] == "diff":
+                return b"tools/a_share_pit_top30.py\0"
+            return fake_git(root, *arguments)
+        with mock.patch.object(E, "_git_output", side_effect=changed_git):
+            with self.assertRaisesRegex(E.StudyContractError, "candidate code changed"):
+                M.measure_arm(*args)
+        data, rules, release, auth, baseline = revised_fixture()
+        release["baseline_engine"]["file_sha256"] = "f" * 64
+        seal(release, "release_sha256")
+        with self.assertRaises(E.StudyContractError):
+            M.measure_arm(data, rules, release, auth, baseline)
+
+    def test_local_placeholder_is_unknown_not_success_and_rejects_structural_errors(self):
+        revision = revised_fixture()[3]["measurement_revision"]
+        row = {"status": "BLOCKED", "as_of": "20220110", "symbol": "600001.SH", "horizon_sessions": 30,
+               "net_return": None, "blocker": {"code": "INVALID_DATE", "detail": "dividend.ex_date"}}
+        run = {"status": "BLOCKED", "result": {"events": [row]}}
+        self.assertIsNone(M.local_placeholder_issues(run, None))
+        self.assertIsNone(M.local_placeholder_issues({**run, "alarms": [{"code": "PREFLIGHT"}]}, revision))
+        issues = M.local_placeholder_issues(run, revision)
+        self.assertEqual(issues[0]["net_return"], None)
+        for code, detail in (("INVALID_DATE", "trade_date"), ("CASH_PRECISION_EXCESSIVE", "0.2"),
+                             ("CANDIDATE_ORDER_CHANGED", "rank"), ("BENCHMARK_OPEN_MISSING", "date")):
+            row["blocker"] = {"code": code, "detail": detail}
+            self.assertIsNone(M.local_placeholder_issues(run, revision))
 
 
 if __name__ == "__main__":
