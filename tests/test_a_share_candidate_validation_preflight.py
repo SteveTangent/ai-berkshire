@@ -47,6 +47,14 @@ def test_preflight_contract_has_no_model_or_outcome_access():
     }
 
 
+def test_audit_hash_ignores_only_generation_metadata():
+    first = {"created_at": "one", "inventory_gate_passed": True}
+    second = {"created_at": "two", "inventory_gate_passed": True}
+    assert Preflight._audit_sha256(first) == Preflight._audit_sha256(second)
+    second["inventory_gate_passed"] = False
+    assert Preflight._audit_sha256(first) != Preflight._audit_sha256(second)
+
+
 def test_mainboard_and_snapshot_readiness_rules_are_fail_closed():
     assert Preflight._is_mainboard({
         "board": "main", "exchange": "SSE", "ts_code": "600000.SH"

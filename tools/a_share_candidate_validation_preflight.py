@@ -49,6 +49,14 @@ def canonical_sha256(value: Any) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
+def _audit_sha256(value: Mapping[str, Any]) -> str:
+    return canonical_sha256({
+        key: item
+        for key, item in value.items()
+        if key not in {"created_at", "audit_sha256"}
+    })
+
+
 def file_sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -610,7 +618,7 @@ def audit(config_path: Path) -> dict[str, Any]:
         "formal_purchase_enabled": False,
         "independent_alpha_claim_allowed": False,
     }
-    result["audit_sha256"] = canonical_sha256(result)
+    result["audit_sha256"] = _audit_sha256(result)
     output = project_path(config["output"])
     output.parent.mkdir(parents=True, exist_ok=True)
     if output.exists():
