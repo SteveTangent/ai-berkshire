@@ -59,6 +59,8 @@ def test_mainboard_and_snapshot_readiness_rules_are_fail_closed():
         "last_error_class": None, "retained_row_count": 12,
     }]
     empty = [{**complete[0], "retained_row_count": 0}]
+    repaired = [{**complete[0], "attempt_count": 2}]
     assert Preflight._task_ready(complete, allow_empty=False) == (True, 12)
+    assert Preflight._task_ready(repaired, allow_empty=False) == (True, 12)
     assert Preflight._task_ready(empty, allow_empty=False) == (False, 0)
     assert Preflight._task_ready([], allow_empty=False) == (False, 0)

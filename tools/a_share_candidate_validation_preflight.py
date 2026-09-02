@@ -403,7 +403,7 @@ def _task_ready(rows: list[Mapping[str, Any]], *, allow_empty: bool) -> tuple[bo
     retained = max((int(row["retained_row_count"] or 0) for row in rows), default=0)
     valid = bool(rows) and all(
         row["status"] == "completed"
-        and int(row["attempt_count"]) == 1
+        and int(row["attempt_count"]) >= 1
         and row["last_error_class"] is None
         for row in rows
     )
@@ -585,6 +585,10 @@ def audit(config_path: Path) -> dict[str, Any]:
             "market_content_state_sha256": canonical_sha256(market_states),
             "pit_task_state_sha256": _fingerprint_rows(tasks),
         },
+        "historical_source_tasks_with_multiple_attempts": sum(
+            row["status"] == "completed" and int(row["attempt_count"]) > 1
+            for row in tasks
+        ),
         "inventory_gate_passed": inventory_gate,
         "strict_per_date_input_export": "PENDING_BEFORE_ANY_CANDIDATE_FREEZE",
         "candidate_freeze_allowed": False,
