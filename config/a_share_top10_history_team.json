@@ -1,0 +1,49 @@
+{
+  "schema": "BerkshireTop10HistoryTeamConfig.v1",
+  "approved_by": "user",
+  "approved_at": "2026-09-01",
+  "objective": "Run the full five-researcher Berkshire team and one team lead over 20 historical freeze dates in checkpointed batches of at most five dates, then freeze research Top10 and BUILD_READY states before collecting outcomes.",
+  "date_batches": [
+    ["20220110", "20220328", "20220614", "20220823", "20221109"],
+    ["20230209", "20230421", "20230707", "20230915", "20231204"],
+    ["20240306", "20240522", "20240801", "20241021", "20241230"],
+    ["20250402", "20250618", "20250827", "20251113", "20260209"]
+  ],
+  "reused_complete_dates": {
+    "20220823": {
+      "source_research_root": "local/sector-evidence-agent-v3-overextension-mask-transport-recovery-001",
+      "source_entry_freeze": "local/sector-evidence-agent-v3-top10-entry-semantics-002/frozen-top10-entry-semantics.json"
+    },
+    "20250618": {
+      "source_research_root": "local/sector-evidence-agent-v3-overextension-mask-transport-recovery-001",
+      "source_entry_freeze": "local/sector-evidence-agent-v3-top10-entry-semantics-002/frozen-top10-entry-semantics.json"
+    }
+  },
+  "reused_entry_freeze_sha256": "4f3bb5dc894885f81ee3b831ae7a54b1038b1253958db7ccc9bfa625c9f7ce35",
+  "coverage_config": {
+    "path": "config/a_share_top10_history_coverage.json",
+    "sha256": "640775457baa83ecabc5a86615821458a1fabc1b40bfc66e41dee2891d21beda"
+  },
+  "run_root_prefix": "local/berkshire-top10-history-team-v1/batch-",
+  "active_scope_arm": "L0_ALL_CURRENT_SMD",
+  "operational_scope_minimum": 11,
+  "operational_scope_maximum": 64,
+  "specialist_batch_maximum": 12,
+  "maximum_dates_per_batch": 5,
+  "top_n": 10,
+  "agent": {
+    "model": "deepseek-v4-flash",
+    "maximum_concurrency": 2,
+    "retries": 0,
+    "fallback": false,
+    "maximum_calls_per_role_company_batch": 1
+  },
+  "historical_integrity": {
+    "issuer_and_calendar_masked": true,
+    "provider_receives_outcome_fields": false,
+    "hosted_model_pretraining_cannot_be_frozen": true,
+    "restricted_diagnostic_not_standalone_alpha_proof": true,
+    "freeze_before_selected_security_outcome_collection": true
+  },
+  "formal_purchase_enabled": false
+}

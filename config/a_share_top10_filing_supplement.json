@@ -1,0 +1,458 @@
+[
+  {
+    "api_name": "anns_d",
+    "params": {
+      "ts_code": "000002.SZ",
+      "start_date": "20210301",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "name",
+      "title",
+      "url",
+      "rec_time"
+    ]
+  },
+  {
+    "api_name": "anns_d",
+    "params": {
+      "ts_code": "000006.SZ",
+      "start_date": "20210301",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "name",
+      "title",
+      "url",
+      "rec_time"
+    ]
+  },
+  {
+    "api_name": "anns_d",
+    "params": {
+      "ts_code": "000009.SZ",
+      "start_date": "20210301",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "name",
+      "title",
+      "url",
+      "rec_time"
+    ]
+  },
+  {
+    "api_name": "anns_d",
+    "params": {
+      "ts_code": "000011.SZ",
+      "start_date": "20210301",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "name",
+      "title",
+      "url",
+      "rec_time"
+    ]
+  },
+  {
+    "api_name": "anns_d",
+    "params": {
+      "ts_code": "000026.SZ",
+      "start_date": "20210301",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "name",
+      "title",
+      "url",
+      "rec_time"
+    ]
+  },
+  {
+    "api_name": "anns_d",
+    "params": {
+      "ts_code": "000157.SZ",
+      "start_date": "20210301",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "name",
+      "title",
+      "url",
+      "rec_time"
+    ]
+  },
+  {
+    "api_name": "anns_d",
+    "params": {
+      "ts_code": "000333.SZ",
+      "start_date": "20210301",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "name",
+      "title",
+      "url",
+      "rec_time"
+    ]
+  },
+  {
+    "api_name": "anns_d",
+    "params": {
+      "ts_code": "000400.SZ",
+      "start_date": "20210301",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "name",
+      "title",
+      "url",
+      "rec_time"
+    ]
+  },
+  {
+    "api_name": "anns_d",
+    "params": {
+      "ts_code": "000402.SZ",
+      "start_date": "20210301",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "name",
+      "title",
+      "url",
+      "rec_time"
+    ]
+  },
+  {
+    "api_name": "anns_d",
+    "params": {
+      "ts_code": "000423.SZ",
+      "start_date": "20210301",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "name",
+      "title",
+      "url",
+      "rec_time"
+    ]
+  },
+  {
+    "api_name": "anns_d",
+    "params": {
+      "ts_code": "000429.SZ",
+      "start_date": "20210301",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "name",
+      "title",
+      "url",
+      "rec_time"
+    ]
+  },
+  {
+    "api_name": "anns_d",
+    "params": {
+      "ts_code": "000529.SZ",
+      "start_date": "20210301",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "name",
+      "title",
+      "url",
+      "rec_time"
+    ]
+  },
+  {
+    "api_name": "income",
+    "params": {
+      "ts_code": "000006.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "revenue",
+      "oper_cost",
+      "n_income",
+      "n_income_attr_p",
+      "total_profit",
+      "fin_exp_int_exp",
+      "basic_eps",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "income",
+    "params": {
+      "ts_code": "000009.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "revenue",
+      "oper_cost",
+      "n_income",
+      "n_income_attr_p",
+      "total_profit",
+      "fin_exp_int_exp",
+      "basic_eps",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "income",
+    "params": {
+      "ts_code": "000011.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "revenue",
+      "oper_cost",
+      "n_income",
+      "n_income_attr_p",
+      "total_profit",
+      "fin_exp_int_exp",
+      "basic_eps",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "income",
+    "params": {
+      "ts_code": "000026.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "revenue",
+      "oper_cost",
+      "n_income",
+      "n_income_attr_p",
+      "total_profit",
+      "fin_exp_int_exp",
+      "basic_eps",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "income",
+    "params": {
+      "ts_code": "000157.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "revenue",
+      "oper_cost",
+      "n_income",
+      "n_income_attr_p",
+      "total_profit",
+      "fin_exp_int_exp",
+      "basic_eps",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "income",
+    "params": {
+      "ts_code": "000333.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "revenue",
+      "oper_cost",
+      "n_income",
+      "n_income_attr_p",
+      "total_profit",
+      "fin_exp_int_exp",
+      "basic_eps",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "income",
+    "params": {
+      "ts_code": "000400.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "revenue",
+      "oper_cost",
+      "n_income",
+      "n_income_attr_p",
+      "total_profit",
+      "fin_exp_int_exp",
+      "basic_eps",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "income",
+    "params": {
+      "ts_code": "000402.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "revenue",
+      "oper_cost",
+      "n_income",
+      "n_income_attr_p",
+      "total_profit",
+      "fin_exp_int_exp",
+      "basic_eps",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "income",
+    "params": {
+      "ts_code": "000423.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "revenue",
+      "oper_cost",
+      "n_income",
+      "n_income_attr_p",
+      "total_profit",
+      "fin_exp_int_exp",
+      "basic_eps",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "income",
+    "params": {
+      "ts_code": "000429.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "revenue",
+      "oper_cost",
+      "n_income",
+      "n_income_attr_p",
+      "total_profit",
+      "fin_exp_int_exp",
+      "basic_eps",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "income",
+    "params": {
+      "ts_code": "000529.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "revenue",
+      "oper_cost",
+      "n_income",
+      "n_income_attr_p",
+      "total_profit",
+      "fin_exp_int_exp",
+      "basic_eps",
+      "update_flag"
+    ]
+  }
+]

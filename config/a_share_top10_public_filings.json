@@ -1,0 +1,21 @@
+{
+  "purpose": "Original issuer summaries for independent financial extraction, not a replacement for news",
+  "identifier_directory": "https://www.cninfo.com.cn/new/data/szse_stock.json",
+  "identifier_directory_observed_date": "2026-08-31",
+  "start_date": "2021-03-01",
+  "end_date": "2022-03-28",
+  "companies": [
+    {"symbol":"000002.SZ","org_id":"gssz0000002"},
+    {"symbol":"000006.SZ","org_id":"gssz0000006"},
+    {"symbol":"000009.SZ","org_id":"gssz0000009"},
+    {"symbol":"000011.SZ","org_id":"gssz0000011"},
+    {"symbol":"000026.SZ","org_id":"gssz0000026"},
+    {"symbol":"000157.SZ","org_id":"gssz0000157"},
+    {"symbol":"000333.SZ","org_id":"9900005965"},
+    {"symbol":"000400.SZ","org_id":"gssz0000400"},
+    {"symbol":"000402.SZ","org_id":"gssz0000402"},
+    {"symbol":"000423.SZ","org_id":"gssz0000423"},
+    {"symbol":"000429.SZ","org_id":"gssz0000429"},
+    {"symbol":"000529.SZ","org_id":"gssz0000529"}
+  ]
+}

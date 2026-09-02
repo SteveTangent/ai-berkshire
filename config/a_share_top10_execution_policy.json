@@ -1,0 +1,31 @@
+{
+  "schema": "BerkshireGoalExecutionPolicy.v1",
+  "approved": true,
+  "approved_by": "user",
+  "approved_at": "2026-09-01",
+  "goal_thread_id": "01a04b82-8b03-76c1-bebf-66dac9bc0111",
+  "authorization_record": "用户要求：后续新调用不需要新的限定授权，记录在设定中；自行修复、查明问题、迭代直到拿到最终结果；收益特别差时归因、实验、尝试修复，不因普通校验问题反复停止询问。",
+  "architecture_id": "BERKSHIRE_AGENT_RESEARCH_TOP10",
+  "endpoint": "https://api.deepseek.com/chat/completions",
+  "model_id": "deepseek-v4-flash",
+  "maximum_concurrency": 2,
+  "per_call_user_approval_required": false,
+  "cost_ceiling_usd": null,
+  "initial_experiment": {
+    "freeze_dates": ["20220110", "20220328"],
+    "universe": "the_existing_frozen_12_companies",
+    "arms": ["native_four", "with_alpha"],
+    "capital_protocol": "config/a_share_top10_30_90_capital_protocol.json"
+  },
+  "recovery": {
+    "local_validator_failure": "repair_and_revalidate_saved_bytes_first",
+    "substantive_research_failure": "diagnose_then_source_bound_same_model_correction_with_new_attempt_record",
+    "transport_failure": "inspect_attempt_and_response_before_documented_same_model_resubmission",
+    "blind_retry_loop": false,
+    "preserve_raw_requests_responses_and_failed_audits": true,
+    "accepted_research_uncertainty": "label_and_present_to_team_lead_not_false_fact_certification"
+  },
+  "follow_up_experiments": "If returns are poor, register each causal hypothesis and controlled change before running; preserve the original result and label outcome-informed work as development, not out-of-sample proof.",
+  "prohibited": ["Pro_or_other_model_fallback", "silent_data_source_fallback", "future_information_in_research", "fabricated_or_silently_changed_financial_facts", "post_outcome_rewriting_of_original_lists", "real_orders", "formal_purchase_publication", "ASV3_CZSC_V11_or_external_Council_strategy"],
+  "usage_accounting": "Each dispatch retains finite operational reservations and an exact standing-policy hash; those reservations are internal accounting, not requests for renewed user permission."
+}

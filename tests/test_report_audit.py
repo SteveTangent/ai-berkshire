@@ -22,6 +22,7 @@ import os
 import subprocess
 import sys
 import unittest
+from contextlib import redirect_stdout
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
 
@@ -169,6 +170,45 @@ class TestGbkStdoutSurvival(unittest.TestCase):
             R._force_utf8_stdio()      # 不应抛异常
         finally:
             sys.stdout = orig
+
+
+class TestVerdictCannotPassWithoutEvidence(unittest.TestCase):
+    def verdict(self, rows):
+        with redirect_stdout(io.StringIO()):
+            return R.render_verdict(rows)
+
+    def item(self, value=100, fetched=100, **extra):
+        return {'id':1, 'label':'营业收入', 'reported_value':value, 'unit':'元',
+                'fetched_value':fetched, 'fetched_source':'issuer-original', **extra}
+
+    def test_empty_and_unverified_are_incomplete(self):
+        self.assertEqual(self.verdict([])['verdict'],'INCOMPLETE')
+        r=self.verdict([self.item(fetched=None)])
+        self.assertEqual((r['verdict'],r['missing_count'],r['expected_total']),('INCOMPLETE',1,1))
+
+    def test_one_disagreeing_source_is_not_a_passing_warning(self):
+        self.assertEqual(self.verdict([self.item(fetched=200)])['verdict'],'FAIL')
+
+    def test_two_conflicting_sources_require_review(self):
+        self.assertEqual(self.verdict([self.item(fetched_value2=200,fetched_source2='platform')])['verdict'],'REVIEW')
+
+    def test_nan_infinity_and_absent_source_do_not_pass(self):
+        for field in ('reported_value','fetched_value','fetched_value2'):
+            for value in (float('nan'),float('inf')):
+                item=self.item()
+                item[field]=value
+                with self.subTest(field=field),self.assertRaises(ValueError):
+                    self.verdict([item])
+        item=self.item()
+        item['fetched_source']=''
+        self.assertEqual(self.verdict([item])['verdict'],'INCOMPLETE')
+
+    def test_known_zero_is_a_financial_fact_not_a_code(self):
+        md='| 指标 | 数值 | 代码 |\n|---|---|---|\n| 净利润 | 0 | 000001 |\n'
+        points=R.extract_data_points(md)
+        self.assertEqual([p['reported_value'] for p in points],[0])
+        self.assertEqual(self.verdict([self.item(0,0)])['verdict'],'PASS')
+        self.assertEqual(self.verdict([self.item(0,1)])['verdict'],'FAIL')
 
 
 if __name__ == '__main__':

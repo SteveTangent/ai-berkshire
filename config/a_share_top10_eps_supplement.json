@@ -1,0 +1,5 @@
+[
+  {"api_name":"fina_indicator","params":{"ts_code":"000006.SZ","period":"20201231"},"fields":["ts_code","ann_date","end_date","eps","roe_waa"]},
+  {"api_name":"fina_indicator","params":{"ts_code":"000009.SZ","period":"20201231"},"fields":["ts_code","ann_date","end_date","eps","roe_waa"]},
+  {"api_name":"fina_indicator","params":{"ts_code":"000529.SZ","period":"20201231"},"fields":["ts_code","ann_date","end_date","eps","roe_waa"]}
+]

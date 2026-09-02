@@ -1,0 +1,99 @@
+{
+  "schema": "BerkshireOutcomeSourceSupplements.v1",
+  "status": "APPROVED_SOURCE_BOUND_OUTCOME_ONLY",
+  "created_at": "2026-09-02T11:30:00+08:00",
+  "approval_record": "User approved V3 implementation and comprehensive return validation. This revision preserves the prior issuer-total cash repair and adds the single remaining issuer- and tax-rule-bound bonus-share tax basis without changing frozen candidates, ranks, or raw prices.",
+  "allowed_operations": [
+    "replace_incomplete_cash_dividend_with_issuer_total",
+    "attach_bonus_share_tax_basis_from_issuer"
+  ],
+  "raw_price_source_changed": false,
+  "candidate_membership_changed": false,
+  "asv3_strategy_used": false,
+  "records": [
+    {
+      "record_id": "600188.SH:20220714:issuer-total-cash",
+      "operation": "replace_incomplete_cash_dividend_with_issuer_total",
+      "ts_code": "600188.SH",
+      "ex_date": "20220714",
+      "target_field": "cash_div_tax",
+      "expected_value": "1.6",
+      "replacement_value": "2.00",
+      "expected_normalized_row_sha256": "b902ed506a8491019ee18ffd103583ad27849e99e096376ff78bee0204967e34",
+      "provider_source": {
+        "source_id": "baostock_python_query",
+        "query_sha256": "c963c67add392d2443a3e42dfce820f6c4ed9c7702ce9f0c8242e458b89d020d",
+        "snapshot_file_sha256": "17cead209054dac553abe4da743f056d415421b7849f4d40d11cd54349c96d18",
+        "snapshot_payload_sha256": "2c301a0a49b7d378489181efc049c03db62447e94ce5a8da0c508e4a1dbcfacf",
+        "raw_row_sha256": "181070d4caf80a17ba3f5e62f1cd6c00fd033b5c456476a30a7095c430d6cc0b"
+      },
+      "issuer_evidence": {
+        "source_url": "https://static.cninfo.com.cn/finalpage/2022-07-08/1213984600.PDF",
+        "path": "local/berkshire-top10-history-team-v3-final/outcome-source-evidence/600188-20220714-2021-dividend-implementation.pdf",
+        "file_sha256": "5eca0364b141f5a855525a6a38aaf9b904f41619d0a07d81a228c903fe5edfdb",
+        "announcement_date": "20220708",
+        "record_date": "20220713",
+        "ex_date": "20220714",
+        "pay_date": "20220714",
+        "ordinary_cash_div_tax": "1.60",
+        "special_cash_div_tax": "0.40",
+        "total_cash_div_tax": "2.00",
+        "differential_distribution": false,
+        "pages_one_based": [1, 2],
+        "fact": "The implementation announcement states CNY 1.60 ordinary cash plus CNY 0.40 special cash, totaling CNY 2.00 per A share before tax."
+      }
+    },
+    {
+      "record_id": "600486.SH:20230717:bonus-share-tax-basis",
+      "operation": "attach_bonus_share_tax_basis_from_issuer",
+      "ts_code": "600486.SH",
+      "ex_date": "20230717",
+      "target_field": "bonus_share_taxable_value_per_share",
+      "bonus_share_taxable_value_per_share": "1",
+      "expected_normalized_row_sha256": "4f402e250c4344aa5a3a76e8c0a82a70f86831a5b9eeb68c8bb6f05df5da6842",
+      "raw_row_sha256": "20aef10e445246f2dde6a050ed750633b158d0772b861d08bfd47ab6e7ea8300",
+      "provider_source": {
+        "source_id": "baostock_python_query",
+        "query_sha256": "75f5073f1b2aa6ff0a4e615087509e1df304d845ac0acd79010e9bc4087530b5",
+        "snapshot_file_sha256": "71b8a95644466d1c0d9f3ecbf559401ef4cc79ffdd5671c705550ed8d947e09d",
+        "snapshot_payload_sha256": "6f1d577fbf683087bd3dd5241e7a2eb01b0a1714ea9dd24a2bb0e39525c034ec",
+        "raw_row_sha256": "05e0ae03dd718e929f8b62c8db23a4dd192369d22df07d15b3ecd44024cc5701"
+      },
+      "issuer_evidence": {
+        "source_url": "https://static.cninfo.com.cn/finalpage/2024-05-18/1220086849.PDF",
+        "path": "local/berkshire-top10-history-team-v3-final/outcome-source-evidence/600486-2022-dividend-source-and-implementation-confirmation.pdf",
+        "file_sha256": "8f3f8e2f81fe58b32f6fc769c96bc6ec9a1f837a509c7791e87c955f8483fb5d",
+        "announcement_date": "20240518",
+        "record_date": "20230714",
+        "ex_date": "20230717",
+        "pay_date": "20230717",
+        "div_listdate": "20230717",
+        "cash_div_tax": "1.3",
+        "stk_div": "0.300000",
+        "stk_bo_rate": "0.300000",
+        "stk_co_rate": "0",
+        "distribution_source": "undistributed_profit",
+        "pages_one_based": [17, 54],
+        "fact": "The issuer records the 2022 distribution as CNY 13 cash per 10 shares plus 3 bonus shares per 10 shares from undistributed profit, confirms implementation, and records CNY 93,777,842 of ordinary stock dividend transferred to share capital."
+      },
+      "tax_rule_evidence": {
+        "source_url": "https://www.chinatax.gov.cn/chinatax/n810214/n810641/c102061/c102062/c5172932/5172932/files/%E5%BE%81%E6%94%B6%E4%B8%AA%E4%BA%BA%E6%89%80%E5%BE%97%E7%A8%8E%E8%8B%A5%E5%B9%B2%E9%97%AE%E9%A2%98%E7%9A%84%E8%A7%84%E5%AE%9A.pdf.pdf",
+        "path": "local/berkshire-top10-history-team-v3-final/outcome-source-evidence/china-tax-1994-089-stock-dividend-face-value.pdf",
+        "file_sha256": "b70e0e8748b35e09f636433ce1aced97029af0958590f619815fc854fb49537e",
+        "rule_number": "国税发〔1994〕089号",
+        "taxable_income_basis": "stock_face_value",
+        "issuer_stock_face_value_cny": "1",
+        "pages_one_based": [7],
+        "issuer_face_value_derivation": {
+          "issuer_file_sha256": "8f3f8e2f81fe58b32f6fc769c96bc6ec9a1f837a509c7791e87c955f8483fb5d",
+          "pages_one_based": [17],
+          "ordinary_stock_dividend_transferred_to_share_capital_cny": "93777842",
+          "bonus_shares_issued": "93777842",
+          "derived_face_value_cny_per_share": "1"
+        },
+        "fact": "The national rule taxes stock dividends at stock face value; the issuer's audited transfer of CNY 93,777,842 to share capital for 93,777,842 bonus shares gives CNY 1 per bonus share."
+      }
+    }
+  ],
+  "payload_sha256": "16ac56ef9f0fa6543d8933481798c53b1e399bbc79805d19de055d28ad0a0f6a"
+}

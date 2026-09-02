@@ -1,0 +1,67 @@
+{
+  "schema_version": "AshareResearchPriorityPolicy.v1",
+  "policy_id": "berkshire_research_priority_v1",
+  "authorized_at": "2026-09-01",
+  "authorization": "User delegated the deterministic research-priority funnel design after approving preservation of the native seven-rule quality screen.",
+  "preferred_research_now_minimum": 24,
+  "research_now_maximum": 24,
+  "research_reserve_maximum": 16,
+  "absolute_research_maximum": 40,
+  "reserve_activation_minimum_comparable_scope": 15,
+  "recent_annual_years": 5,
+  "trend_annual_years": 3,
+  "minimum_years_for_a": 5,
+  "minimum_strong_pillars_for_a": 3,
+  "profitability": {
+    "strong_recent_median_roe_pct": "15",
+    "adequate_recent_median_roe_pct": "10",
+    "strong_latest_to_median_min": "0.85",
+    "adequate_latest_to_median_min": "0.70"
+  },
+  "cash_quality": {
+    "strong_positive_fcf_ratio": "0.80",
+    "adequate_positive_fcf_ratio": "0.60",
+    "strong_average_ocf_to_net_profit": "1.00",
+    "adequate_average_ocf_to_net_profit": "0.80"
+  },
+  "growth": {
+    "strong_min_improving_steps": 3,
+    "adequate_revenue_end_ratio": "0.90",
+    "adequate_profit_end_ratio": "0.80"
+  },
+  "safety": {
+    "strong_interest_coverage": "5",
+    "strong_max_adjusted_dilution_pct": "5"
+  },
+  "deterioration": {
+    "roe_to_recent_median_below": "0.70",
+    "profit_to_prior_below": "0.75",
+    "revenue_to_prior_below": "0.90"
+  },
+  "tier_logic": "nonlinear_pillar_cascade_no_weighted_sum",
+  "capacity_order": [
+    "strong_pillar_count_desc",
+    "profitability_state_desc",
+    "cash_quality_state_desc",
+    "safety_state_desc",
+    "growth_state_desc",
+    "positive_fcf_ratio_desc",
+    "latest_to_recent_median_roe_desc",
+    "earnings_variability_asc",
+    "symbol_asc"
+  ],
+  "review_exempt_max_tier": "B",
+  "non_comparable_company_types": [
+    "bank",
+    "insurance"
+  ],
+  "fill_to_minimum": false,
+  "reserve_activation": "ONLY_IF_COMPLETED_FIVE_ROLE_COMPARABLE_SCOPE_BELOW_MINIMUM",
+  "sector_quota": null,
+  "sector_adjustment": "DISABLED_UNTIL_AUDITED_PIT_INDUSTRY_CLASSIFICATION_EXISTS",
+  "valuation_gate": false,
+  "alpha_gate": false,
+  "return_based_tuning_allowed": false,
+  "model_allowed": false,
+  "formal_purchase_enabled": false
+}

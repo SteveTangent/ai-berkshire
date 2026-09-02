@@ -1,0 +1,37 @@
+{
+  "schema_version": "AshareSectorEvidenceScopePolicy.v1",
+  "policy_id": "berkshire_sector_evidence_scope_v1",
+  "authorized_at": "2026-09-01",
+  "authorization": "User approved preserving every unique structural, market-relative, or defensive industry representative while treating market and sector state as research evidence rather than a deterministic admission veto.",
+  "active_scope_arm": "L0_ALL_CURRENT_SMD",
+  "arm_order": [
+    "N0_NATIVE_ELIGIBLE",
+    "L0_ALL_CURRENT_SMD",
+    "S0_STRUCTURAL_ONLY",
+    "M0_MARKET_RELATIVE_ONLY",
+    "D0_DEFENSIVE_ONLY",
+    "G0_HISTORICAL_HARD_GATE",
+    "L1_ALL_SINGLE_TREND_SRD"
+  ],
+  "scope": {
+    "minimum_for_top10": 11,
+    "maximum_for_paid_research": 60,
+    "specialist_batch_maximum": 12,
+    "force_fill": false,
+    "automatic_truncation": false
+  },
+  "semantics": {
+    "all_unique_smd_leaders_enter_research": true,
+    "sector_state_is_evidence_only": true,
+    "market_regime_is_evidence_only": true,
+    "alpha_and_macd_are_evidence_only": true,
+    "labels_are_scores": false,
+    "deterministic_rank_exists": false,
+    "team_lead_owns_final_top10": true
+  },
+  "return_based_tuning_allowed": false,
+  "model_allowed": false,
+  "automatic_retry_allowed": false,
+  "fallback_allowed": false,
+  "formal_purchase_enabled": false
+}

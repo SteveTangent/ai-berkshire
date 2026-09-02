@@ -1,0 +1,116 @@
+{
+  "schema": "BerkshireTop10FixedHoldingCapitalProtocol.v1",
+  "status": "FROZEN_BEFORE_SOURCE_REPAIR_RECOVERY_MEASUREMENT",
+  "approved_by": "user",
+  "approval_record": "2026-09-02: preserve the frozen Berkshire V3 lists and execution rules, repair only source-bound company-action defects, then resume comprehensive validation.",
+  "experiment": "independent_fixed_holding_cohorts_not_continuous_account",
+  "freeze_dates": [
+    "20220110", "20220328", "20220614", "20220823", "20221109",
+    "20230209", "20230421", "20230707", "20230915", "20231204",
+    "20240306", "20240522", "20240801", "20241021", "20241230",
+    "20250402", "20250618", "20250827", "20251113", "20260209"
+  ],
+  "measurement_horizons_trading_days": [30, 60, 90, 120],
+  "primary_horizons_trading_days": [30, 90],
+  "initial_capital_cny": "100000",
+  "maximum_positions": 5,
+  "selection": "first_up_to_five_in_immutable_team_lead_order",
+  "research_list_maximum_size": 10,
+  "outcome_security_scope": "ordered_top10",
+  "slot_budget_cny_including_entry_costs": "20000",
+  "lot_size_shares": 100,
+  "sizing": "largest_integer_lot_affordable_within_each_slot_after_entry_costs",
+  "unused_slots_and_rounding_residual": "cash_zero_interest_no_redistribution",
+  "unfillable_entry": "retain_its_slot_as_cash_no_rank6_replacement",
+  "empty_list": "all_cash_not_forced_purchase",
+  "rebalance": false,
+  "entry": "T_plus_1_open",
+  "exit": "T_plus_H_plus_1_open",
+  "maximum_exit_delay_trading_days": 5,
+  "exit_delay_policy": "wait_for_first_feasible_open; keep earlier liquidations in cash; benchmark to_cohort_last_liquidation; still_unfillable_means_unresolved_not_zero_loss",
+  "price_basis": "raw_unadjusted_prices_plus_explicit_cash_and_share_actions",
+  "company_actions": "explicit_record_ex_payment_and_share_availability_dates; dividend_tax_by_holding_period; unknown_material_action_blocks_measurement",
+  "execution_checks": [
+    "exchange_calendar", "A_share_T_plus_1", "suspension", "zero_volume",
+    "one_price_up_or_down_limit", "missing_prices", "share_availability"
+  ],
+  "costs": {
+    "commission_rate_per_side": "0.00025",
+    "minimum_commission_cny": "5.00",
+    "slippage_bps_per_side": "5",
+    "transfer_fee_rate_before_20220429": "0.00002",
+    "transfer_fee_rate_from_20220429": "0.00001",
+    "stamp_duty_sell_rate_before_20230828": "0.001",
+    "stamp_duty_sell_rate_from_20230828": "0.0005",
+    "rounding": "ROUND_HALF_UP_to_cent_per_fee"
+  },
+  "benchmark": {
+    "symbol": "000300.SH",
+    "kind": "price_index_not_total_return_or_investable_fund",
+    "timing": "same_entry_to_actual_cohort_liquidation_open",
+    "costs": "none_theoretical_index"
+  },
+  "latest_allowed_common_data_cutoff": "20260821",
+  "neutral_calendar_and_benchmark_source": {
+    "path": ".cache/upstream_berkshire/recency-outcome-sources/cb2847053e324e52a4d22ca184ec569030288e108c65e19bc6fa5758ffab9bfa/source.json.gz",
+    "file_sha256": "4d4d58808418e2906b859ca0535894cccf15400a2f5c1debfbec63ae02bf6ad8",
+    "allowed_fields": ["calendar_sessions", "benchmark_daily"],
+    "asv3_strategy_used": false
+  },
+  "audited_corporate_action_evidence_source": {
+    "path": ".cache/upstream_berkshire/recency-outcome-sources/cb2847053e324e52a4d22ca184ec569030288e108c65e19bc6fa5758ffab9bfa/source.json.gz",
+    "file_sha256": "4d4d58808418e2906b859ca0535894cccf15400a2f5c1debfbec63ae02bf6ad8",
+    "approved_complete_evidence_sha256": "601b6a942da2e609b40dfd11255f33add493fa3a3d0a48fb9adcfebc43a34ff0",
+    "allowed_fields": ["dividend", "query_coverage.dividend", "corporate_action_evidence"],
+    "subset_derivation": "exact selected-symbol subset of the approved complete evidence list",
+    "raw_price_source_changed": false,
+    "asv3_strategy_used": false
+  },
+  "audited_outcome_source_supplements": {
+    "path": "config/a_share_top10_history_v3_outcome_supplements.json",
+    "file_sha256": "c9c7976bb2999b4bd1e083a2ffb64582ca1891d4d965a95d24f702616336f4e4",
+    "allowed_operations": ["replace_incomplete_cash_dividend_with_issuer_total"],
+    "raw_price_source_changed": false,
+    "candidate_membership_changed": false,
+    "asv3_strategy_used": false
+  },
+  "cash_precision_policy": {
+    "schema_version": "CashDividendPrecisionPolicy.v1",
+    "field": "cash_div_tax",
+    "max_absolute_per_share": "0.0001",
+    "max_relative_difference": "0.000001",
+    "relative_denominator": "max_absolute_raw_and_issuer",
+    "max_cumulative_settlement_difference_cny": "0.01",
+    "canonical_value": "issuer_disclosed",
+    "reject_zero_nonzero_change": true,
+    "outcome_only": true,
+    "authorization_sha256": "fec30d7102bc3b25194db54f92e04f73af1d641dc9b6a1e7956c61bc3c9168b4"
+  },
+  "non_implemented_dividend_policy": {
+    "schema_version": "NonImplementedDividendPolicy.v1",
+    "allowed_stages": ["预披露", "股东提议", "停止实施", "未通过"],
+    "required_null_fields": ["imp_ann_date", "record_date", "ex_date", "pay_date", "div_listdate"],
+    "action": "audit_only_do_not_accrue",
+    "authorization_sha256": "fec30d7102bc3b25194db54f92e04f73af1d641dc9b6a1e7956c61bc3c9168b4"
+  },
+  "net_return": "(cash_after_all_costs_and_liquidation_minus_100000)/100000; includes every unselected and residual cash amount",
+  "outcome_data_gate": "all 20 exact team-lead lists and constituent release hashes were frozen before selected-security outcome collection",
+  "research_list_diagnostic": {
+    "scope": "all immutable ordered_top10 rows",
+    "portfolio_claim": false,
+    "statistics": ["mean", "median", "10_percent_trimmed_mean", "win_rate", "beat_CSI300_rate", "moving_block_bootstrap_95pct_CI"],
+    "bootstrap_seed": 20260902,
+    "bootstrap_repetitions": 5000,
+    "moving_block_length_dates": 3
+  },
+  "limitations": [
+    "Twenty sparse historical cohorts remain a diagnostic and cannot alone prove Alpha.",
+    "Historical hosted-model pretraining cannot be frozen to each historical date.",
+    "The CSI300 comparator is a price index and excludes dividends and investable-product costs.",
+    "Independent overlapping cohorts are not a continuous NAV account and do not support account Sharpe or maximum drawdown claims.",
+    "One issuer-announcement supplement was added only after a provider-completeness blocker; it changes no frozen candidate, rank or raw price and is not independent performance selection.",
+    "No actual order, brokerage connection or formal purchase publication is allowed."
+  ],
+  "provider_dispatch_authorized": true,
+  "provider_dispatch_rule": "public BaoStock outcome rows only after list freeze; raw snapshots immutable; no model call, retry or fallback"
+}

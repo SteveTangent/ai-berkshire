@@ -19,6 +19,7 @@ import os
 import subprocess
 import sys
 import unittest
+from contextlib import redirect_stdout
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
 
@@ -112,6 +113,93 @@ class TestMarketCapMathUnaffected(unittest.TestCase):
 
     def test_gross_mismatch_returns_false(self):
         self.assertFalse(F.verify_market_cap(8.00, 500000000, 40.00, 'CNY'))
+
+
+class TestSignedAndZeroValidation(unittest.TestCase):
+    """Fork regression cases; synthetic values, no historical outputs rewritten."""
+
+    def setUp(self):
+        capture = redirect_stdout(io.StringIO())
+        capture.__enter__()
+        self.addCleanup(capture.__exit__, None, None, None)
+
+    def test_zero_reported_cap_is_not_verification_success(self):
+        self.assertFalse(F.verify_market_cap('8', '500000000', '0'))
+
+    def test_invalid_market_cap_inputs_do_not_pass(self):
+        for args in (('-8', '-500000000', '4000000000'), ('NaN', '1', '1'), ('8', '1', 'Infinity')):
+            with self.subTest(args=args):
+                self.assertFalse(F.verify_market_cap(*args))
+
+    def test_negative_disagreement_is_detected(self):
+        self.assertFalse(F.cross_validate('loss', {'A': '-100', 'B': '-200'})['all_consistent'])
+        self.assertTrue(F.cross_validate('loss', {'A': '-100', 'B': '-100'})['all_consistent'])
+
+    def test_zero_median_does_not_hide_opposite_values(self):
+        self.assertFalse(F.cross_validate('income', {'A': '-100', 'B': '100'})['all_consistent'])
+        self.assertTrue(F.cross_validate('income', {'A': '0', 'B': '0'})['all_consistent'])
+
+    def test_insufficient_sources_and_nonfinite_values_cannot_validate(self):
+        for sources in ({}, {'A': '100'}, {'A': 'NaN', 'B': '100'}, {'A': 'Infinity', 'B': '100'}):
+            with self.subTest(sources=sources), self.assertRaises(ValueError):
+                F.cross_validate('income', sources)
+
+    def test_nonfinite_or_negative_tolerance_is_rejected(self):
+        for tolerance in (float('nan'), float('inf'), -1.0):
+            with self.subTest(tolerance=tolerance), self.assertRaises(ValueError):
+                F.cross_validate('income', {'A': '100', 'B': '100'}, tolerance_pct=tolerance)
+
+    def test_tiny_decimal_difference_is_not_lost_in_float_conversion(self):
+        self.assertFalse(F.cross_validate('income', {
+            'A': '9007199254740993.00', 'B': '9007199254740993.01',
+        }, tolerance_pct=0)['all_consistent'])
+
+    def test_cli_preserves_unquoted_json_decimal_values(self):
+        proc = _run(['cross-validate', '--field', 'synthetic-income',
+                     '--values', '{"A":9007199254740993.00,"B":9007199254740993.01}',
+                     '--tolerance', '0'])
+        self.assertEqual(proc.returncode, 0)
+        self.assertIn('❌', proc.stdout.decode('utf-8', 'replace'))
+
+    def test_native_primary_source_thresholds_not_median_thresholds(self):
+        warning = F.cross_validate('revenue', {'annual_report': '100', 'platform': '101.5'})
+        self.assertFalse(warning['all_consistent'])
+        self.assertEqual(warning['severity'], 'WARNING')
+        self.assertEqual(warning['primary_value'], '100')
+        self.assertEqual(warning['deviations_pct']['platform'], '1.500')
+        self.assertEqual(F.cross_validate('x', {'A': '100', 'B': '105'})['severity'], 'WARNING')
+        self.assertEqual(F.cross_validate('x', {'A': '100', 'B': '105.01'})['severity'], 'CONFLICT')
+
+    def test_native_zero_reference_and_negative_reference(self):
+        self.assertEqual(F.cross_validate('x', {'A': '0', 'B': '1'})['severity'], 'CONFLICT')
+        self.assertEqual(F.cross_validate('x', {'A': '-100', 'B': '-101.5'})['severity'], 'WARNING')
+
+    def test_calculator_uses_decimal_before_arithmetic(self):
+        self.assertEqual(str(F.exact_calc('0.1 + 0.2')), '0.3')
+        self.assertEqual(str(F.exact_calc('9007199254740993 + 1')), '9007199254740994')
+        self.assertEqual(F.exact_calc('-(1.5e2 - 50) / 4'), F.Decimal('-25'))
+
+    def test_calculator_rejects_unsupported_or_unbounded_expressions(self):
+        for expr in ('2**999999999', '__import__("os")', '1/0', '1e999999', '1+' * 300 + '1', 'True'):
+            with self.subTest(expr=expr[:20]):
+                self.assertIsNone(F.exact_calc(expr))
+
+    def test_valuation_cannot_mislabel_eps_over_book_as_weighted_roe(self):
+        values = F.verify_valuation('10', eps='1', bvps='5')
+        self.assertNotIn('ROE', values)
+        self.assertEqual(values['EPS_BVPS_RATIO_PCT'], 20)
+
+    def test_valuation_rejects_zero_price_and_nonfinite_inputs(self):
+        for price, eps in (('0', '1'), ('NaN', '1'), ('10', 'Infinity')):
+            with self.subTest(price=price, eps=eps), self.assertRaises(ValueError):
+                F.verify_valuation(price, eps=eps)
+
+    def test_scenario_returns_auditable_assumptions_and_exact_values(self):
+        values = F.three_scenario_valuation('10', '1', '2', '0.1', '0', '-0.1', '15', '10', '8', years=1)
+        self.assertEqual(values[0]['target_price'], '16.5')
+        self.assertTrue(values[0]['forecast_not_observation'])
+        with self.assertRaises(ValueError):
+            F.three_scenario_valuation('10', '-1', '2', '.1', '0', '-.1', '15', '10', '8')
 
 
 if __name__ == '__main__':

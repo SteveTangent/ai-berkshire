@@ -1,0 +1,53 @@
+{
+  "schema": "BerkshireTop10EntrySemanticsConfig.v1",
+  "status": "PREREGISTERED_BEFORE_NEW_TEAM_LEAD_CALLS",
+  "approved_by": "user",
+  "approved_at": "2026-09-01",
+  "objective": "Separate the ordered Berkshire research Top10 from paper-entry eligibility before any outcome is read, using the same immutable specialist evidence and no additional agent.",
+  "source": {
+    "root": "local/sector-evidence-agent-v3-overextension-mask-transport-recovery-001",
+    "plan_sha256": "a7b8d136e408f5ccc19ea786fe6b376464e103d3314edfdfbd4018724f264730",
+    "frozen_top10_sha256": "e9a2cae9972526efcbe8088cf7dfbdd538bf9fd0d237819c4db507b657796f81",
+    "dates": {
+      "20220823": {
+        "merged_reports_sha256": "0ccec57159750ff40381ac26eef2ab24a4560b09f872bb74db0d439199ffd1a6",
+        "team_lead_request_sha256": "bc8aacc646bbee16930a7b39afe0402cd7d6c7eed227986e6afca1bb0e0513f6"
+      },
+      "20250618": {
+        "merged_reports_sha256": "5a7beb125ff96306cf46a3baae9ce54ae413429842b310215da9d851b992a4aa",
+        "team_lead_request_sha256": "b3dc2aa6e204f5053508d4c66fa63f7bda138cb7d3fd77ffbbc569746fe9c646"
+      }
+    }
+  },
+  "run_root": "local/sector-evidence-agent-v3-top10-entry-semantics-001",
+  "top_n": 10,
+  "arms": ["RESEARCH_TOP10_EVENT", "BUILD_READY_TOP10"],
+  "arm_rules": {
+    "RESEARCH_TOP10_EVENT": "Measure every frozen ordered Top10 row; this tests research-list selection quality and does not imply that every row was buyable.",
+    "BUILD_READY_TOP10": "Use only BUILD_READY rows from the same immutable Top10; WAIT_FOR_TRIGGER and AVOID_THIS_CYCLE slots stay cash and are never replaced."
+  },
+  "entry_semantics": {
+    "research_statuses": ["PRIORITY_RESEARCH", "WAIT_FOR_CATALYST"],
+    "paper_entry_postures": ["BUILD_READY", "WAIT_FOR_TRIGGER", "AVOID_THIS_CYCLE"],
+    "wait_research_cannot_build": true,
+    "entry_trigger_required_only_for_wait_for_trigger": true,
+    "top10_is_not_ten_orders": true,
+    "real_orders": false,
+    "formal_purchase_enabled": false
+  },
+  "agent": {
+    "model": "deepseek-v4-flash",
+    "new_specialist_calls": 0,
+    "maximum_new_team_lead_calls": 2,
+    "maximum_concurrency": 2,
+    "retries": 0,
+    "fallback": false
+  },
+  "historical_integrity": {
+    "provider_receives_outcome_fields": false,
+    "masked_issuer_and_calendar_contract_unchanged": true,
+    "states_frozen_before_outcome_measurement": true,
+    "two_dates_are_contract_acceptance_not_alpha_proof": true,
+    "independent_alpha_claim_allowed": false
+  }
+}

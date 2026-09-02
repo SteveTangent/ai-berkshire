@@ -1,0 +1,1036 @@
+[
+  {
+    "api_name": "balancesheet",
+    "params": {
+      "ts_code": "000002.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "total_assets",
+      "total_liab",
+      "total_hldr_eqy_exc_min_int",
+      "money_cap",
+      "st_borr",
+      "lt_borr",
+      "total_cur_assets",
+      "total_cur_liab",
+      "inventories",
+      "goodwill",
+      "total_share",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "daily",
+    "params": {
+      "ts_code": "000002.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "open",
+      "high",
+      "low",
+      "close",
+      "pre_close",
+      "vol",
+      "amount"
+    ]
+  },
+  {
+    "api_name": "adj_factor",
+    "params": {
+      "ts_code": "000002.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "adj_factor"
+    ]
+  },
+  {
+    "api_name": "daily_basic",
+    "params": {
+      "ts_code": "000002.SZ",
+      "start_date": "20161201",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "close",
+      "total_share",
+      "total_mv",
+      "circ_mv",
+      "pe_ttm",
+      "pb",
+      "ps_ttm",
+      "turnover_rate",
+      "dv_ttm"
+    ]
+  },
+  {
+    "api_name": "balancesheet",
+    "params": {
+      "ts_code": "000006.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "total_assets",
+      "total_liab",
+      "total_hldr_eqy_exc_min_int",
+      "money_cap",
+      "st_borr",
+      "lt_borr",
+      "total_cur_assets",
+      "total_cur_liab",
+      "inventories",
+      "goodwill",
+      "total_share",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "daily",
+    "params": {
+      "ts_code": "000006.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "open",
+      "high",
+      "low",
+      "close",
+      "pre_close",
+      "vol",
+      "amount"
+    ]
+  },
+  {
+    "api_name": "adj_factor",
+    "params": {
+      "ts_code": "000006.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "adj_factor"
+    ]
+  },
+  {
+    "api_name": "daily_basic",
+    "params": {
+      "ts_code": "000006.SZ",
+      "start_date": "20161201",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "close",
+      "total_share",
+      "total_mv",
+      "circ_mv",
+      "pe_ttm",
+      "pb",
+      "ps_ttm",
+      "turnover_rate",
+      "dv_ttm"
+    ]
+  },
+  {
+    "api_name": "balancesheet",
+    "params": {
+      "ts_code": "000009.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "total_assets",
+      "total_liab",
+      "total_hldr_eqy_exc_min_int",
+      "money_cap",
+      "st_borr",
+      "lt_borr",
+      "total_cur_assets",
+      "total_cur_liab",
+      "inventories",
+      "goodwill",
+      "total_share",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "daily",
+    "params": {
+      "ts_code": "000009.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "open",
+      "high",
+      "low",
+      "close",
+      "pre_close",
+      "vol",
+      "amount"
+    ]
+  },
+  {
+    "api_name": "adj_factor",
+    "params": {
+      "ts_code": "000009.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "adj_factor"
+    ]
+  },
+  {
+    "api_name": "daily_basic",
+    "params": {
+      "ts_code": "000009.SZ",
+      "start_date": "20161201",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "close",
+      "total_share",
+      "total_mv",
+      "circ_mv",
+      "pe_ttm",
+      "pb",
+      "ps_ttm",
+      "turnover_rate",
+      "dv_ttm"
+    ]
+  },
+  {
+    "api_name": "balancesheet",
+    "params": {
+      "ts_code": "000011.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "total_assets",
+      "total_liab",
+      "total_hldr_eqy_exc_min_int",
+      "money_cap",
+      "st_borr",
+      "lt_borr",
+      "total_cur_assets",
+      "total_cur_liab",
+      "inventories",
+      "goodwill",
+      "total_share",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "daily",
+    "params": {
+      "ts_code": "000011.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "open",
+      "high",
+      "low",
+      "close",
+      "pre_close",
+      "vol",
+      "amount"
+    ]
+  },
+  {
+    "api_name": "adj_factor",
+    "params": {
+      "ts_code": "000011.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "adj_factor"
+    ]
+  },
+  {
+    "api_name": "daily_basic",
+    "params": {
+      "ts_code": "000011.SZ",
+      "start_date": "20161201",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "close",
+      "total_share",
+      "total_mv",
+      "circ_mv",
+      "pe_ttm",
+      "pb",
+      "ps_ttm",
+      "turnover_rate",
+      "dv_ttm"
+    ]
+  },
+  {
+    "api_name": "balancesheet",
+    "params": {
+      "ts_code": "000026.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "total_assets",
+      "total_liab",
+      "total_hldr_eqy_exc_min_int",
+      "money_cap",
+      "st_borr",
+      "lt_borr",
+      "total_cur_assets",
+      "total_cur_liab",
+      "inventories",
+      "goodwill",
+      "total_share",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "daily",
+    "params": {
+      "ts_code": "000026.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "open",
+      "high",
+      "low",
+      "close",
+      "pre_close",
+      "vol",
+      "amount"
+    ]
+  },
+  {
+    "api_name": "adj_factor",
+    "params": {
+      "ts_code": "000026.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "adj_factor"
+    ]
+  },
+  {
+    "api_name": "daily_basic",
+    "params": {
+      "ts_code": "000026.SZ",
+      "start_date": "20161201",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "close",
+      "total_share",
+      "total_mv",
+      "circ_mv",
+      "pe_ttm",
+      "pb",
+      "ps_ttm",
+      "turnover_rate",
+      "dv_ttm"
+    ]
+  },
+  {
+    "api_name": "balancesheet",
+    "params": {
+      "ts_code": "000157.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "total_assets",
+      "total_liab",
+      "total_hldr_eqy_exc_min_int",
+      "money_cap",
+      "st_borr",
+      "lt_borr",
+      "total_cur_assets",
+      "total_cur_liab",
+      "inventories",
+      "goodwill",
+      "total_share",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "daily",
+    "params": {
+      "ts_code": "000157.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "open",
+      "high",
+      "low",
+      "close",
+      "pre_close",
+      "vol",
+      "amount"
+    ]
+  },
+  {
+    "api_name": "adj_factor",
+    "params": {
+      "ts_code": "000157.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "adj_factor"
+    ]
+  },
+  {
+    "api_name": "daily_basic",
+    "params": {
+      "ts_code": "000157.SZ",
+      "start_date": "20161201",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "close",
+      "total_share",
+      "total_mv",
+      "circ_mv",
+      "pe_ttm",
+      "pb",
+      "ps_ttm",
+      "turnover_rate",
+      "dv_ttm"
+    ]
+  },
+  {
+    "api_name": "balancesheet",
+    "params": {
+      "ts_code": "000333.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "total_assets",
+      "total_liab",
+      "total_hldr_eqy_exc_min_int",
+      "money_cap",
+      "st_borr",
+      "lt_borr",
+      "total_cur_assets",
+      "total_cur_liab",
+      "inventories",
+      "goodwill",
+      "total_share",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "daily",
+    "params": {
+      "ts_code": "000333.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "open",
+      "high",
+      "low",
+      "close",
+      "pre_close",
+      "vol",
+      "amount"
+    ]
+  },
+  {
+    "api_name": "adj_factor",
+    "params": {
+      "ts_code": "000333.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "adj_factor"
+    ]
+  },
+  {
+    "api_name": "daily_basic",
+    "params": {
+      "ts_code": "000333.SZ",
+      "start_date": "20161201",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "close",
+      "total_share",
+      "total_mv",
+      "circ_mv",
+      "pe_ttm",
+      "pb",
+      "ps_ttm",
+      "turnover_rate",
+      "dv_ttm"
+    ]
+  },
+  {
+    "api_name": "balancesheet",
+    "params": {
+      "ts_code": "000400.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "total_assets",
+      "total_liab",
+      "total_hldr_eqy_exc_min_int",
+      "money_cap",
+      "st_borr",
+      "lt_borr",
+      "total_cur_assets",
+      "total_cur_liab",
+      "inventories",
+      "goodwill",
+      "total_share",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "daily",
+    "params": {
+      "ts_code": "000400.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "open",
+      "high",
+      "low",
+      "close",
+      "pre_close",
+      "vol",
+      "amount"
+    ]
+  },
+  {
+    "api_name": "adj_factor",
+    "params": {
+      "ts_code": "000400.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "adj_factor"
+    ]
+  },
+  {
+    "api_name": "daily_basic",
+    "params": {
+      "ts_code": "000400.SZ",
+      "start_date": "20161201",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "close",
+      "total_share",
+      "total_mv",
+      "circ_mv",
+      "pe_ttm",
+      "pb",
+      "ps_ttm",
+      "turnover_rate",
+      "dv_ttm"
+    ]
+  },
+  {
+    "api_name": "balancesheet",
+    "params": {
+      "ts_code": "000402.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "total_assets",
+      "total_liab",
+      "total_hldr_eqy_exc_min_int",
+      "money_cap",
+      "st_borr",
+      "lt_borr",
+      "total_cur_assets",
+      "total_cur_liab",
+      "inventories",
+      "goodwill",
+      "total_share",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "daily",
+    "params": {
+      "ts_code": "000402.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "open",
+      "high",
+      "low",
+      "close",
+      "pre_close",
+      "vol",
+      "amount"
+    ]
+  },
+  {
+    "api_name": "adj_factor",
+    "params": {
+      "ts_code": "000402.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "adj_factor"
+    ]
+  },
+  {
+    "api_name": "daily_basic",
+    "params": {
+      "ts_code": "000402.SZ",
+      "start_date": "20161201",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "close",
+      "total_share",
+      "total_mv",
+      "circ_mv",
+      "pe_ttm",
+      "pb",
+      "ps_ttm",
+      "turnover_rate",
+      "dv_ttm"
+    ]
+  },
+  {
+    "api_name": "balancesheet",
+    "params": {
+      "ts_code": "000423.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "total_assets",
+      "total_liab",
+      "total_hldr_eqy_exc_min_int",
+      "money_cap",
+      "st_borr",
+      "lt_borr",
+      "total_cur_assets",
+      "total_cur_liab",
+      "inventories",
+      "goodwill",
+      "total_share",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "daily",
+    "params": {
+      "ts_code": "000423.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "open",
+      "high",
+      "low",
+      "close",
+      "pre_close",
+      "vol",
+      "amount"
+    ]
+  },
+  {
+    "api_name": "adj_factor",
+    "params": {
+      "ts_code": "000423.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "adj_factor"
+    ]
+  },
+  {
+    "api_name": "daily_basic",
+    "params": {
+      "ts_code": "000423.SZ",
+      "start_date": "20161201",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "close",
+      "total_share",
+      "total_mv",
+      "circ_mv",
+      "pe_ttm",
+      "pb",
+      "ps_ttm",
+      "turnover_rate",
+      "dv_ttm"
+    ]
+  },
+  {
+    "api_name": "balancesheet",
+    "params": {
+      "ts_code": "000429.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "total_assets",
+      "total_liab",
+      "total_hldr_eqy_exc_min_int",
+      "money_cap",
+      "st_borr",
+      "lt_borr",
+      "total_cur_assets",
+      "total_cur_liab",
+      "inventories",
+      "goodwill",
+      "total_share",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "daily",
+    "params": {
+      "ts_code": "000429.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "open",
+      "high",
+      "low",
+      "close",
+      "pre_close",
+      "vol",
+      "amount"
+    ]
+  },
+  {
+    "api_name": "adj_factor",
+    "params": {
+      "ts_code": "000429.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "adj_factor"
+    ]
+  },
+  {
+    "api_name": "daily_basic",
+    "params": {
+      "ts_code": "000429.SZ",
+      "start_date": "20161201",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "close",
+      "total_share",
+      "total_mv",
+      "circ_mv",
+      "pe_ttm",
+      "pb",
+      "ps_ttm",
+      "turnover_rate",
+      "dv_ttm"
+    ]
+  },
+  {
+    "api_name": "balancesheet",
+    "params": {
+      "ts_code": "000529.SZ",
+      "start_date": "20160101",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "f_ann_date",
+      "end_date",
+      "report_type",
+      "comp_type",
+      "total_assets",
+      "total_liab",
+      "total_hldr_eqy_exc_min_int",
+      "money_cap",
+      "st_borr",
+      "lt_borr",
+      "total_cur_assets",
+      "total_cur_liab",
+      "inventories",
+      "goodwill",
+      "total_share",
+      "update_flag"
+    ]
+  },
+  {
+    "api_name": "daily",
+    "params": {
+      "ts_code": "000529.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "open",
+      "high",
+      "low",
+      "close",
+      "pre_close",
+      "vol",
+      "amount"
+    ]
+  },
+  {
+    "api_name": "adj_factor",
+    "params": {
+      "ts_code": "000529.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "adj_factor"
+    ]
+  },
+  {
+    "api_name": "daily_basic",
+    "params": {
+      "ts_code": "000529.SZ",
+      "start_date": "20161201",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "close",
+      "total_share",
+      "total_mv",
+      "circ_mv",
+      "pe_ttm",
+      "pb",
+      "ps_ttm",
+      "turnover_rate",
+      "dv_ttm"
+    ]
+  },
+  {
+    "api_name": "trade_cal",
+    "params": {
+      "exchange": "SSE",
+      "start_date": "20100101",
+      "end_date": "20220331"
+    },
+    "fields": [
+      "exchange",
+      "cal_date",
+      "is_open",
+      "pretrade_date"
+    ]
+  },
+  {
+    "api_name": "index_daily",
+    "params": {
+      "ts_code": "000300.SH",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "trade_date",
+      "open",
+      "high",
+      "low",
+      "close",
+      "pre_close",
+      "pct_chg",
+      "vol",
+      "amount"
+    ]
+  },
+  {
+    "api_name": "news",
+    "params": {
+      "src": "sina",
+      "start_date": "2022-01-10 09:00:00",
+      "end_date": "2022-01-10 15:00:00"
+    },
+    "fields": [
+      "datetime",
+      "content",
+      "title",
+      "channels"
+    ]
+  },
+  {
+    "api_name": "news",
+    "params": {
+      "src": "sina",
+      "start_date": "2022-03-28 09:00:00",
+      "end_date": "2022-03-28 15:00:00"
+    },
+    "fields": [
+      "datetime",
+      "content",
+      "title",
+      "channels"
+    ]
+  }
+]

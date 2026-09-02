@@ -1,0 +1,87 @@
+{
+  "schema_version": "AshareSectorLeadershipAblationPolicy.v1",
+  "policy_id": "berkshire_sector_leadership_six_arm_v1",
+  "authorized_at": "2026-09-01",
+  "posture": "DEVELOPMENT_ABLATION_NOT_CURRENT_ARCHITECTURE_OR_ALPHA_PROOF",
+  "baseline_policy_id": "berkshire_sector_leadership_a_v1",
+  "relative_trend": {
+    "method": "INDUSTRY_RELATIVE_LOG_RETURN_CONSISTENCY",
+    "lookback_sessions": 120,
+    "minimum_direction": "POSITIVE_CUMULATIVE_RELATIVE_LOG_RETURN",
+    "ranking": "MEAN_OVER_SAMPLE_STDEV_DESC_THEN_CUMULATIVE_DESC_THEN_SYMBOL",
+    "statistical_significance_claim_allowed": false
+  },
+  "arms": [
+    {
+      "arm_id": "R0_CURRENT_A",
+      "role": "FROZEN_BASELINE",
+      "market_label_source": "CURRENT",
+      "structural_admits_strong_alone": true,
+      "structural_counts_for_mixed": true,
+      "defensive_admits_strong_risk_off": true,
+      "defensive_counts_for_mixed": true,
+      "weak_structural_defensive_observation": true
+    },
+    {
+      "arm_id": "R1_STRUCTURAL_SOFT",
+      "role": "DIAGNOSTIC_ABLATION",
+      "market_label_source": "CURRENT",
+      "structural_admits_strong_alone": false,
+      "structural_counts_for_mixed": true,
+      "defensive_admits_strong_risk_off": true,
+      "defensive_counts_for_mixed": true,
+      "weak_structural_defensive_observation": true
+    },
+    {
+      "arm_id": "R2_NO_MARKET_RELATIVE_ADMISSION",
+      "role": "DIAGNOSTIC_ABLATION",
+      "market_label_source": "DISABLED",
+      "structural_admits_strong_alone": true,
+      "structural_counts_for_mixed": true,
+      "defensive_admits_strong_risk_off": true,
+      "defensive_counts_for_mixed": true,
+      "weak_structural_defensive_observation": true
+    },
+    {
+      "arm_id": "R3_NO_DEFENSIVE_ADMISSION",
+      "role": "DIAGNOSTIC_ABLATION",
+      "market_label_source": "CURRENT",
+      "structural_admits_strong_alone": true,
+      "structural_counts_for_mixed": true,
+      "defensive_admits_strong_risk_off": false,
+      "defensive_counts_for_mixed": false,
+      "weak_structural_defensive_observation": false
+    },
+    {
+      "arm_id": "R4_SINGLE_RELATIVE_TREND",
+      "role": "DIAGNOSTIC_REPLACEMENT",
+      "market_label_source": "RELATIVE_TREND_120",
+      "structural_admits_strong_alone": true,
+      "structural_counts_for_mixed": true,
+      "defensive_admits_strong_risk_off": true,
+      "defensive_counts_for_mixed": true,
+      "weak_structural_defensive_observation": true
+    },
+    {
+      "arm_id": "R5_MINIMAL_REVISED",
+      "role": "PRESPECIFIED_PRIMARY_CANDIDATE",
+      "market_label_source": "RELATIVE_TREND_120",
+      "structural_admits_strong_alone": false,
+      "structural_counts_for_mixed": true,
+      "defensive_admits_strong_risk_off": false,
+      "defensive_counts_for_mixed": false,
+      "weak_structural_defensive_observation": true
+    }
+  ],
+  "scope": {
+    "minimum_for_top10": 11,
+    "maximum_for_paid_research": 30,
+    "force_fill": false,
+    "automatic_truncation": false
+  },
+  "returns_loaded": false,
+  "model_allowed": false,
+  "automatic_retry_allowed": false,
+  "fallback_allowed": false,
+  "formal_purchase_enabled": false
+}

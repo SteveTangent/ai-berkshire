@@ -1,0 +1,27 @@
+{
+  "schema": "BerkshireNativeAcceptance.v1",
+  "freeze_dates": ["20220110", "20220328"],
+  "mode": "HISTORICAL_DISCLOSURE_RECONSTRUCTION",
+  "scope_selection": "Engineering only: first 12 codes from previously executed native fork PASS/REVIEW discovery; not ROE/Alpha/return-ranked; not representative of all A shares. Same declared company scope on both dates.",
+  "companies": ["000002.SZ","000006.SZ","000009.SZ","000011.SZ","000026.SZ","000157.SZ","000333.SZ","000400.SZ","000402.SZ","000423.SZ","000429.SZ","000529.SZ"],
+  "ledgers": ["../../.cache/asv3_quant/council_historical_full_alpha_replay/tushare-pit-full.sqlite", "local/top10-data-20260831/source.sqlite"],
+  "collection_receipts": "local/top10-data-20260831",
+  "filing_directory": "local/top10-public-filings-20260831",
+  "filing_observations": "config/a_share_top10_filing_observations.json",
+  "alpha_source_lock": "config/a_share_alpha_source_lock.json",
+  "market_start": "20210901",
+  "disclosure_start": "20210901",
+  "alpha_windows": [20,60],
+  "top_n": 10,
+  "research_horizon_trading_days": [30,120],
+  "background_horizon_years": [5,10],
+  "measurement_horizons": [30,60,90,120],
+  "primary_horizon": 60,
+  "model_id": "deepseek-v4-flash",
+  "arms": ["NATIVE_FOUR","WITH_ALPHA"],
+  "provider_dispatch_authorized": false,
+  "external_blockers": [
+    {"id":"NEWS_PROVIDER_DAILY_LIMIT","scope":"company and market news search","detail":"news first attempt: provider code 2002010, daily quota exceeded; no retry or fallback"},
+    {"id":"KEY_ANNOUNCEMENT_ACCESS_UNVERIFIED","scope":"material announcements and risk events beyond separately queried forecasts/express reports","detail":"anns_d first attempt: provider code 2002010, permission missing. Public annual summaries and bounded forecast/express queries do not prove all latest material events were searched."}
+  ]
+}

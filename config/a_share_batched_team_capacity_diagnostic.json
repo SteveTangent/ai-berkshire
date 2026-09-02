@@ -1,0 +1,63 @@
+{
+  "schema": "BerkshireBatchedTeamCapacityDiagnosticConfig.v1",
+  "status": "PREREGISTERED_BEFORE_NEW_TEAM_LEAD_CALLS",
+  "approved_by": "user",
+  "approved_at": "2026-09-01",
+  "objective": "Reuse the already-audited masked Berkshire specialist reports, create one diagnostic team-lead Top30 ordering per frozen date, and compare realistic funded prefixes without changing the formal Top10 product architecture.",
+  "formal_architecture": {
+    "architecture_id": "BERKSHIRE_AGENT_RESEARCH_TOP10",
+    "formal_output_maximum": 10,
+    "changed_by_this_diagnostic": false
+  },
+  "source": {
+    "root": "local/sector-evidence-agent-v3-overextension-mask-transport-recovery-001",
+    "plan_sha256": "a7b8d136e408f5ccc19ea786fe6b376464e103d3314edfdfbd4018724f264730",
+    "frozen_top10_sha256": "e9a2cae9972526efcbe8088cf7dfbdd538bf9fd0d237819c4db507b657796f81",
+    "dates": {
+      "20220823": {
+        "merged_reports_sha256": "0ccec57159750ff40381ac26eef2ab24a4560b09f872bb74db0d439199ffd1a6",
+        "team_lead_request_sha256": "bc8aacc646bbee16930a7b39afe0402cd7d6c7eed227986e6afca1bb0e0513f6"
+      },
+      "20250618": {
+        "merged_reports_sha256": "5a7beb125ff96306cf46a3baae9ce54ae413429842b310215da9d851b992a4aa",
+        "team_lead_request_sha256": "b3dc2aa6e204f5053508d4c66fa63f7bda138cb7d3fd77ffbbc569746fe9c646"
+      }
+    }
+  },
+  "run_root": "local/sector-evidence-agent-v3-capacity-top30-diagnostic-001",
+  "capital_protocol": "config/a_share_batched_team_capital_protocol.json",
+  "diagnostic_top_n": 30,
+  "position_counts": [5, 10, 20, 30],
+  "selection_modes": ["ALL_PREFIX", "PRIORITY_ONLY"],
+  "priority_only_rule": "Within the immutable TopK prefix buy only PRIORITY_RESEARCH; WAIT_FOR_CATALYST slots remain cash and are not replaced.",
+  "position_sizing": {
+    "initial_capital_cny": "100000",
+    "slot_budget": "floor_to_cent(initial_capital_cny / position_count)",
+    "lot_size_shares": 100,
+    "unused_cash": "retain at zero interest; never redistribute or replace"
+  },
+  "execution": {
+    "entry": "T_plus_1_open",
+    "exit": "T_plus_H_plus_1_open",
+    "horizons_trading_days": [30, 60, 90, 120],
+    "costs_and_corporate_actions": "unchanged frozen capital protocol",
+    "benchmark": "000300.SH price index, same common liquidation open",
+    "real_orders": false,
+    "formal_purchase_enabled": false
+  },
+  "agent": {
+    "model": "deepseek-v4-flash",
+    "new_specialist_calls": 0,
+    "maximum_new_team_lead_calls": 2,
+    "maximum_concurrency": 2,
+    "retries": 0,
+    "fallback": false
+  },
+  "historical_integrity": {
+    "provider_receives_outcome_fields": false,
+    "masked_issuer_and_calendar_contract_unchanged": true,
+    "ranking_frozen_before_capacity_measurement": true,
+    "outcome_informed_development_diagnostic": true,
+    "independent_alpha_claim_allowed": false
+  }
+}

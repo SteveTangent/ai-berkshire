@@ -1,0 +1,40 @@
+{
+  "schema_version": "AshareFinancialEvidencePolicy.v1",
+  "policy_id": "berkshire_financial_evidence_v1",
+  "authorized_at": "2026-09-01",
+  "authorization": "Capacity-neutral four-pillar financial evidence for sector policy A; no A/B/C tier, fixed research capacity, reserve queue, rank, Alpha gate or return tuning.",
+  "recent_annual_years": 5,
+  "trend_annual_years": 3,
+  "minimum_years_for_structural_evidence": 5,
+  "profitability": {
+    "strong_recent_median_roe_pct": "15",
+    "adequate_recent_median_roe_pct": "10",
+    "strong_latest_to_median_min": "0.85",
+    "adequate_latest_to_median_min": "0.70"
+  },
+  "cash_quality": {
+    "strong_positive_fcf_ratio": "0.80",
+    "adequate_positive_fcf_ratio": "0.60",
+    "strong_average_ocf_to_net_profit": "1.00",
+    "adequate_average_ocf_to_net_profit": "0.80"
+  },
+  "growth": {
+    "strong_min_improving_steps": 3,
+    "adequate_revenue_end_ratio": "0.90",
+    "adequate_profit_end_ratio": "0.80"
+  },
+  "safety": {
+    "strong_interest_coverage": "5",
+    "strong_max_adjusted_dilution_pct": "5"
+  },
+  "deterioration": {
+    "roe_to_recent_median_below": "0.70",
+    "profit_to_prior_below": "0.75",
+    "revenue_to_prior_below": "0.90"
+  },
+  "non_comparable_company_types": ["bank", "insurance"],
+  "alpha_gate": false,
+  "return_based_tuning_allowed": false,
+  "model_allowed": false,
+  "formal_purchase_enabled": false
+}

@@ -1,0 +1,53 @@
+{
+  "schema_version": "AshareSectorLeadershipPolicy.v1",
+  "policy_id": "berkshire_sector_leadership_a_v1",
+  "authorized_at": "2026-09-01",
+  "authorization": "User selected policy A: prefer strong industries; weak industries may only retain genuine structural or defensive leaders as observations, with no forced sector allocation.",
+  "lookback_sessions": [20, 60, 120, 252],
+  "market_regime": {
+    "trend_window_sessions": 60,
+    "breadth_window_sessions": 60,
+    "breadth_midpoint": "0.50"
+  },
+  "sector_state": {
+    "relative_windows_sessions": [20, 60, 120],
+    "primary_windows_sessions": [60, 120],
+    "breadth_window_sessions": 60,
+    "breadth_midpoint": "0.50",
+    "strong_requires_positive_absolute_returns": true
+  },
+  "structural_leader": {
+    "minimum_strong_pillars": 3,
+    "maximum_weak_pillars": 0
+  },
+  "defensive_leader": {
+    "lookback_sessions": 252,
+    "minimum_benchmark_down_days": 20,
+    "maximum_downside_capture": "0.80"
+  },
+  "macd": {
+    "fast_sessions": 12,
+    "slow_sessions": 26,
+    "signal_sessions": 9
+  },
+  "research_scope": {
+    "strong_sector_labels": ["STRUCTURAL_FINANCIAL_CANDIDATE", "MARKET_RELATIVE_LEADER"],
+    "add_defensive_in_risk_off": true,
+    "mixed_sector_minimum_distinct_labels": 2,
+    "weak_sector_observation_labels": ["STRUCTURAL_FINANCIAL_CANDIDATE", "DEFENSIVE_LEADER"],
+    "minimum_scope_for_top10": 11,
+    "absolute_agent_scope_maximum": 30,
+    "force_fill": false
+  },
+  "data_quality": {
+    "minimum_industry_coverage": "0.95",
+    "minimum_market_price_coverage": "0.90",
+    "formal_industry_scheme": "SW2021_L1",
+    "formal_sector_price_method": "PUBLISHED_INDUSTRY_INDEX"
+  },
+  "selection_method": "sector_state_then_noncompensatory_leader_labels_no_weighted_sum",
+  "alpha_is_evidence_not_gate": true,
+  "return_based_tuning_allowed": false,
+  "model_allowed": false,
+  "formal_purchase_enabled": false
+}

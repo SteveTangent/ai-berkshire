@@ -16,6 +16,7 @@ Usage (called automatically by Skills, no manual execution needed):
 """
 
 import argparse
+import ast
 import json
 import math
 import sys
@@ -62,7 +63,7 @@ def _force_utf8_stdio():
     """
     for stream in (sys.stdout, sys.stderr):
         try:
-            stream.reconfigure(encoding='utf-8', errors='replace')
+            getattr(stream, 'reconfigure')(encoding='utf-8', errors='replace')
         except Exception:
             pass
 
@@ -77,8 +78,13 @@ def verify_market_cap(price, shares, reported_cap, currency=""):
     s = exact(shares)
     r = exact(reported_cap)
 
+    # A missing/zero cap, nonfinite input, or two negative operands must never
+    # turn into a successful verification. Valid positive-input policy is kept.
+    if any(not value.is_finite() or value <= 0 for value in (p, s, r)):
+        print("  ❌ 股价、总股本和报告市值必须是有限正数，不能验证通过")
+        return False
     calculated = _CTX.multiply(p, s)
-    deviation = abs(float(calculated - r) / float(r)) * 100 if r != 0 else 0
+    deviation = _CTX.multiply(_CTX.divide(abs(_CTX.subtract(calculated, r)), r), Decimal("100"))
 
     print("=" * 60)
     print("市值验算 (Market Cap Verification)")
@@ -112,6 +118,10 @@ def verify_valuation(price, eps=None, bvps=None, fcf_per_share=None,
                      dividend=None, revenue_per_share=None):
     """Calculate and verify key valuation ratios from raw inputs."""
     p = exact(price)
+    if not p.is_finite() or p <= 0:
+        raise ValueError("Valuation price must be finite and positive")
+    if any(not exact(v).is_finite() for v in (eps, bvps, fcf_per_share, dividend, revenue_per_share) if v is not None):
+        raise ValueError("Valuation inputs must be finite; missing is not zero")
 
     print("=" * 60)
     print("估值指标验算 (Valuation Verification)")
@@ -125,7 +135,7 @@ def verify_valuation(price, eps=None, bvps=None, fcf_per_share=None,
         e = exact(eps)
         if e != 0:
             pe = _CTX.divide(p, e)
-            print(f"  PE (TTM):  {p} / {e} = {pe:.2f}x")
+            print(f"  PE (所提供EPS口径，未自动认定TTM):  {p} / {e} = {pe:.2f}x")
             results["PE"] = float(pe)
             # Earnings yield
             ey = _CTX.divide(e, p) * 100
@@ -141,8 +151,8 @@ def verify_valuation(price, eps=None, bvps=None, fcf_per_share=None,
             results["PB"] = float(pb)
             if eps is not None and float(exact(eps)) != 0:
                 roe = _CTX.divide(exact(eps), b) * 100
-                print(f"  ROE:       {exact(eps)} / {b} = {roe:.2f}%")
-                results["ROE"] = float(roe)
+                print(f"  EPS/BVPS简比（非财报加权ROE）: {exact(eps)} / {b} = {roe:.2f}%")
+                results["EPS_BVPS_RATIO_PCT"] = float(roe)
 
     if fcf_per_share is not None:
         f = exact(fcf_per_share)
@@ -177,8 +187,18 @@ def verify_valuation(price, eps=None, bvps=None, fcf_per_share=None,
 # 3. Cross-Source Data Validation (多源交叉验证)
 # ---------------------------------------------------------------------------
 
-def cross_validate(field_name, source_values: dict, unit="", tolerance_pct=2.0):
-    """Compare a data point across multiple sources, flag discrepancies."""
+def cross_validate(field_name, source_values: dict, unit="", tolerance_pct=1.0):
+    """Compare against the first (primary) source, per skills/financial-data.md.
+
+    Caller must supply genuinely independent, same-period/same-unit sources in
+    priority order. This arithmetic check cannot establish their independence.
+    Raw observations are never replaced by an average or a synthetic consensus.
+    """
+    if len(source_values) < 2:
+        raise ValueError("Cross-validation requires at least two sources")
+    tolerance = exact(tolerance_pct)
+    if not tolerance.is_finite() or tolerance < 0:
+        raise ValueError("Tolerance must be finite and non-negative")
     print("=" * 60)
     print(f"交叉验证: {field_name} (Cross-Validation)")
     print("=" * 60)
@@ -186,21 +206,34 @@ def cross_validate(field_name, source_values: dict, unit="", tolerance_pct=2.0):
     values = {k: exact(v) for k, v in source_values.items()}
     sources = list(values.keys())
     nums = list(values.values())
+    if any(not value.is_finite() for value in nums):
+        raise ValueError("Source values must be finite")
 
-    # Find median as reference
-    sorted_vals = sorted(float(v) for v in nums)
+    primary_source = sources[0]
+    reference = nums[0]
+    # Retain the old descriptive median field for callers reading old receipts;
+    # it is NOT used for the decision and is not an authoritative source value.
+    sorted_vals = sorted(nums)
     n = len(sorted_vals)
-    median = sorted_vals[n // 2] if n % 2 == 1 else (sorted_vals[n//2-1] + sorted_vals[n//2]) / 2
+    median = sorted_vals[n // 2] if n % 2 == 1 else _CTX.divide(_CTX.add(sorted_vals[n//2-1], sorted_vals[n//2]), Decimal("2"))
 
     print(f"  数据来源数: {len(sources)}")
-    print(f"  参考中位数: {fmt_number(exact(median))} {unit}")
+    print(f"  主来源: {primary_source}: {fmt_number(reference)} {unit}")
     print()
 
     all_ok = True
+    deviations = {}
+    maximum = Decimal("0")
     for src, val in values.items():
-        dev = abs(float(val) - median) / median * 100 if median != 0 else 0
-        status = "✅" if dev <= tolerance_pct else "❌"
-        if dev > tolerance_pct:
+        difference = abs(_CTX.subtract(val, reference))
+        # Zero/zero agrees; a nonzero value against a zero reference conflicts,
+        # not a zero-percent deviation. Losses use an absolute denominator.
+        dev = (_CTX.multiply(_CTX.divide(difference, abs(reference)), Decimal("100"))
+               if reference != 0 else Decimal("0") if difference == 0 else Decimal("Infinity"))
+        deviations[src] = str(dev)
+        maximum = max(maximum, dev)
+        status = "✅" if dev <= tolerance else "❌"
+        if dev > tolerance:
             all_ok = False
         print(f"  {status} {src:20s}: {fmt_number(val)} {unit}  (偏差 {dev:.2f}%)")
 
@@ -212,9 +245,13 @@ def cross_validate(field_name, source_values: dict, unit="", tolerance_pct=2.0):
         print(f"     建议: 优先采用公司年报/交易所数据")
 
     # Consensus value
-    consensus = median
-    print(f"\n  共识值 (加权中位数): {fmt_number(exact(consensus))} {unit}")
-    return {"consensus": consensus, "all_consistent": all_ok}
+    consensus = float(median)  # Preserve the existing return type, not a raw source replacement.
+    print(f"\n  参考中位数（不替代源记录）: {fmt_number(median)} {unit}")
+    return {"consensus": consensus, "all_consistent": all_ok,
+            "primary_source": primary_source, "primary_value": str(reference),
+            "deviations_pct": deviations,
+            "severity": "CONFLICT" if maximum > 5 else "WARNING" if maximum > tolerance else "CONSISTENT",
+            "source_independence_verified": False}
 
 
 # ---------------------------------------------------------------------------
@@ -307,20 +344,44 @@ def exact_calc(expr: str):
     print("精确计算 (Exact Calculator)")
     print("=" * 60)
 
-    # Safe evaluation: only allow numbers and arithmetic
+    # Parse literals as Decimal before doing arithmetic. eval() would first
+    # round in binary float, and a character whitelist alone permits huge **.
     allowed = set("0123456789.+-*/() eE")
-    if not all(c in allowed for c in expr.replace(" ", "")):
+    if len(expr) > 512 or not all(c in allowed for c in expr):
         print(f"  ❌ 不安全的表达式: {expr}")
         return None
 
     try:
-        # Replace scientific notation for Decimal compatibility
-        result = eval(expr, {"__builtins__": {}}, {})
-        d_result = exact(result)
+        tree = ast.parse(expr.strip(), mode="eval")
+        if sum(1 for _ in ast.walk(tree)) > 128:
+            raise ValueError("Expression too complex")
+
+        def calculate(node):
+            if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+                literal = ast.get_source_segment(expr.strip(), node)
+                if literal is None:
+                    raise ValueError("CALCULATOR_LITERAL_MISSING")
+                value = Decimal(literal)
+                if not value.is_finite() or abs(value.adjusted()) > 100:
+                    raise ValueError("Literal outside financial calculator bounds")
+                return value
+            if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+                value = calculate(node.operand)
+                return value if isinstance(node.op, ast.UAdd) else value.copy_negate()
+            operations = {ast.Add: _CTX.add, ast.Sub: _CTX.subtract,
+                          ast.Mult: _CTX.multiply, ast.Div: _CTX.divide}
+            if isinstance(node, ast.BinOp) and type(node.op) in operations:
+                value = operations[type(node.op)](calculate(node.left), calculate(node.right))
+                if not value.is_finite() or abs(value.adjusted()) > 100:
+                    raise ValueError("Result outside financial calculator bounds")
+                return value
+            raise ValueError("Only decimal numbers and + - * / are supported")
+
+        d_result = calculate(tree.body)
         print(f"  表达式: {expr}")
         print(f"  结果:   {fmt_number(d_result)}")
         print(f"  精确值: {d_result}")
-        return float(d_result)
+        return d_result
     except Exception as e:
         print(f"  ❌ 计算错误: {e}")
         return None
@@ -342,12 +403,21 @@ def three_scenario_valuation(current_price, current_eps, shares_billion,
     p = exact(current_price)
     eps = exact(current_eps)
     shares = exact(shares_billion)
+    if any(not v.is_finite() or v <= 0 for v in (p, eps, shares)):
+        raise ValueError("PE scenarios require positive finite price, EPS and shares")
+    if type(years) is not int or not 1 <= years <= 30:
+        raise ValueError("Scenario years must be an integer from 1 to 30")
 
     scenarios = [
         ("乐观 (Bull)", growth_optimistic, pe_optimistic),
         ("中性 (Base)", growth_neutral, pe_neutral),
         ("悲观 (Bear)", growth_pessimistic, pe_pessimistic),
     ]
+    for _, growth, pe in scenarios:
+        if not exact(growth).is_finite() or not Decimal('-1') <= exact(growth) <= Decimal('10'):
+            raise ValueError("Scenario growth must be finite within calculator bounds")
+        if not exact(pe).is_finite() or not 0 < exact(pe) <= Decimal('10000'):
+            raise ValueError("Scenario PE must be positive and finite within calculator bounds")
 
     print(f"  当前股价: {p} {currency}")
     print(f"  当前EPS:  {eps}")
@@ -356,6 +426,7 @@ def three_scenario_valuation(current_price, current_eps, shares_billion,
     print(f"  {'情景':12} {'年增速':>8} {'目标PE':>8} {'目标EPS':>10} {'目标股价':>10} {'涨跌幅':>8}")
     print(f"  {'-'*12} {'-'*8} {'-'*8} {'-'*10} {'-'*10} {'-'*8}")
 
+    results = []
     for name, growth, pe in scenarios:
         g = exact(growth)
         target_pe = exact(pe)
@@ -364,13 +435,17 @@ def three_scenario_valuation(current_price, current_eps, shares_billion,
         for _ in range(years):
             future_eps = _CTX.multiply(future_eps, _CTX.add(Decimal("1"), g))
         target_price = _CTX.multiply(future_eps, target_pe)
-        change = float(target_price - p) / float(p) * 100
+        change = _CTX.multiply(_CTX.divide(_CTX.subtract(target_price, p), p), Decimal('100'))
+        results.append({"scenario": name, "growth_assumption": str(g), "pe_assumption": str(target_pe),
+                        "years": years, "target_eps": str(future_eps), "target_price": str(target_price),
+                        "price_change_pct": str(change), "forecast_not_observation": True})
 
         print(f"  {name:12} {float(g)*100:>7.0f}% {float(target_pe):>7.0f}x "
               f"{float(future_eps):>10.2f} {float(target_price):>9.1f} {change:>+7.1f}%")
 
     print()
     print("  ✅ 所有计算使用精确十进制, 结果可审计复现")
+    return results
 
 
 # ---------------------------------------------------------------------------
@@ -394,26 +469,26 @@ Examples:
 
     # verify-market-cap
     mc = sub.add_parser("verify-market-cap", help="验算市值 = 股价 × 总股本")
-    mc.add_argument("--price", type=float, required=True)
-    mc.add_argument("--shares", type=float, required=True, help="总股本")
-    mc.add_argument("--reported", type=float, required=True, help="报告市值")
+    mc.add_argument("--price", required=True)
+    mc.add_argument("--shares", required=True, help="总股本")
+    mc.add_argument("--reported", required=True, help="报告市值")
     mc.add_argument("--currency", default="", help="币种")
 
     # verify-valuation
     val = sub.add_parser("verify-valuation", help="验算估值指标")
-    val.add_argument("--price", type=float, required=True)
-    val.add_argument("--eps", type=float, default=None)
-    val.add_argument("--bvps", type=float, default=None, help="每股净资产")
-    val.add_argument("--fcf-per-share", type=float, default=None)
-    val.add_argument("--dividend", type=float, default=None, help="每股股息")
-    val.add_argument("--revenue-per-share", type=float, default=None)
+    val.add_argument("--price", required=True)
+    val.add_argument("--eps", default=None)
+    val.add_argument("--bvps", default=None, help="每股净资产")
+    val.add_argument("--fcf-per-share", default=None)
+    val.add_argument("--dividend", default=None, help="每股股息")
+    val.add_argument("--revenue-per-share", default=None)
 
     # cross-validate
     cv = sub.add_parser("cross-validate", help="多源交叉验证")
     cv.add_argument("--field", required=True, help="数据字段名")
     cv.add_argument("--values", required=True, help="JSON: {来源: 数值}")
     cv.add_argument("--unit", default="")
-    cv.add_argument("--tolerance", type=float, default=2.0, help="容差百分比")
+    cv.add_argument("--tolerance", default="1.0", help="主来源误差容差百分比，默认1；大于5仍标记严重冲突")
 
     # benford
     bf = sub.add_parser("benford", help="Benford定律检测")
@@ -425,12 +500,12 @@ Examples:
 
     # three-scenario
     ts = sub.add_parser("three-scenario", help="三情景估值")
-    ts.add_argument("--price", type=float, required=True)
-    ts.add_argument("--eps", type=float, required=True)
-    ts.add_argument("--shares", type=float, required=True, help="总股本(亿)")
-    ts.add_argument("--growth", nargs=3, type=float, required=True,
+    ts.add_argument("--price", required=True)
+    ts.add_argument("--eps", required=True)
+    ts.add_argument("--shares", required=True, help="总股本(亿)")
+    ts.add_argument("--growth", nargs=3, required=True,
                     help="三情景年增速 (乐观 中性 悲观), 如 0.15 0.08 0.0")
-    ts.add_argument("--pe", nargs=3, type=float, required=True,
+    ts.add_argument("--pe", nargs=3, required=True,
                     help="三情景目标PE, 如 25 20 15")
     ts.add_argument("--years", type=int, default=3)
     ts.add_argument("--currency", default="")
@@ -444,7 +519,7 @@ Examples:
         verify_valuation(args.price, args.eps, args.bvps, args.fcf_per_share,
                         args.dividend, args.revenue_per_share)
     elif args.command == "cross-validate":
-        values = json.loads(args.values)
+        values = json.loads(args.values, parse_float=Decimal, parse_int=Decimal)
         cross_validate(args.field, values, args.unit, args.tolerance)
     elif args.command == "benford":
         values = json.loads(args.values)

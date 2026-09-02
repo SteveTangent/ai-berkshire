@@ -1,0 +1,4 @@
+# Approved fork's local Top10 host only; these versions are already installed
+# in the shared research venv. Does not change the original upstream tools.
+pydantic==2.13.4
+python-dotenv==1.2.2

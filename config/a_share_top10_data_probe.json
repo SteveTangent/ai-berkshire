@@ -1,0 +1,7 @@
+[
+  {
+    "api_name": "income",
+    "params": {"ts_code": "000002.SZ", "start_date": "20100101", "end_date": "20220328"},
+    "fields": ["ts_code", "ann_date", "f_ann_date", "end_date", "report_type", "comp_type", "revenue", "oper_cost", "n_income", "n_income_attr_p", "ebit", "total_profit", "fin_exp_int_exp", "basic_eps", "update_flag"]
+  }
+]

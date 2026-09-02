@@ -1,0 +1,494 @@
+[
+  {
+    "api_name": "forecast",
+    "params": {
+      "ts_code": "000002.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "type",
+      "p_change_min",
+      "p_change_max",
+      "net_profit_min",
+      "net_profit_max",
+      "summary",
+      "change_reason"
+    ]
+  },
+  {
+    "api_name": "express",
+    "params": {
+      "ts_code": "000002.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "revenue",
+      "n_income",
+      "total_assets",
+      "total_hldr_eqy_exc_min_int",
+      "diluted_eps",
+      "diluted_roe",
+      "is_audit",
+      "perf_summary"
+    ]
+  },
+  {
+    "api_name": "forecast",
+    "params": {
+      "ts_code": "000006.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "type",
+      "p_change_min",
+      "p_change_max",
+      "net_profit_min",
+      "net_profit_max",
+      "summary",
+      "change_reason"
+    ]
+  },
+  {
+    "api_name": "express",
+    "params": {
+      "ts_code": "000006.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "revenue",
+      "n_income",
+      "total_assets",
+      "total_hldr_eqy_exc_min_int",
+      "diluted_eps",
+      "diluted_roe",
+      "is_audit",
+      "perf_summary"
+    ]
+  },
+  {
+    "api_name": "forecast",
+    "params": {
+      "ts_code": "000009.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "type",
+      "p_change_min",
+      "p_change_max",
+      "net_profit_min",
+      "net_profit_max",
+      "summary",
+      "change_reason"
+    ]
+  },
+  {
+    "api_name": "express",
+    "params": {
+      "ts_code": "000009.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "revenue",
+      "n_income",
+      "total_assets",
+      "total_hldr_eqy_exc_min_int",
+      "diluted_eps",
+      "diluted_roe",
+      "is_audit",
+      "perf_summary"
+    ]
+  },
+  {
+    "api_name": "forecast",
+    "params": {
+      "ts_code": "000011.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "type",
+      "p_change_min",
+      "p_change_max",
+      "net_profit_min",
+      "net_profit_max",
+      "summary",
+      "change_reason"
+    ]
+  },
+  {
+    "api_name": "express",
+    "params": {
+      "ts_code": "000011.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "revenue",
+      "n_income",
+      "total_assets",
+      "total_hldr_eqy_exc_min_int",
+      "diluted_eps",
+      "diluted_roe",
+      "is_audit",
+      "perf_summary"
+    ]
+  },
+  {
+    "api_name": "forecast",
+    "params": {
+      "ts_code": "000026.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "type",
+      "p_change_min",
+      "p_change_max",
+      "net_profit_min",
+      "net_profit_max",
+      "summary",
+      "change_reason"
+    ]
+  },
+  {
+    "api_name": "express",
+    "params": {
+      "ts_code": "000026.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "revenue",
+      "n_income",
+      "total_assets",
+      "total_hldr_eqy_exc_min_int",
+      "diluted_eps",
+      "diluted_roe",
+      "is_audit",
+      "perf_summary"
+    ]
+  },
+  {
+    "api_name": "forecast",
+    "params": {
+      "ts_code": "000157.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "type",
+      "p_change_min",
+      "p_change_max",
+      "net_profit_min",
+      "net_profit_max",
+      "summary",
+      "change_reason"
+    ]
+  },
+  {
+    "api_name": "express",
+    "params": {
+      "ts_code": "000157.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "revenue",
+      "n_income",
+      "total_assets",
+      "total_hldr_eqy_exc_min_int",
+      "diluted_eps",
+      "diluted_roe",
+      "is_audit",
+      "perf_summary"
+    ]
+  },
+  {
+    "api_name": "forecast",
+    "params": {
+      "ts_code": "000333.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "type",
+      "p_change_min",
+      "p_change_max",
+      "net_profit_min",
+      "net_profit_max",
+      "summary",
+      "change_reason"
+    ]
+  },
+  {
+    "api_name": "express",
+    "params": {
+      "ts_code": "000333.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "revenue",
+      "n_income",
+      "total_assets",
+      "total_hldr_eqy_exc_min_int",
+      "diluted_eps",
+      "diluted_roe",
+      "is_audit",
+      "perf_summary"
+    ]
+  },
+  {
+    "api_name": "forecast",
+    "params": {
+      "ts_code": "000400.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "type",
+      "p_change_min",
+      "p_change_max",
+      "net_profit_min",
+      "net_profit_max",
+      "summary",
+      "change_reason"
+    ]
+  },
+  {
+    "api_name": "express",
+    "params": {
+      "ts_code": "000400.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "revenue",
+      "n_income",
+      "total_assets",
+      "total_hldr_eqy_exc_min_int",
+      "diluted_eps",
+      "diluted_roe",
+      "is_audit",
+      "perf_summary"
+    ]
+  },
+  {
+    "api_name": "forecast",
+    "params": {
+      "ts_code": "000402.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "type",
+      "p_change_min",
+      "p_change_max",
+      "net_profit_min",
+      "net_profit_max",
+      "summary",
+      "change_reason"
+    ]
+  },
+  {
+    "api_name": "express",
+    "params": {
+      "ts_code": "000402.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "revenue",
+      "n_income",
+      "total_assets",
+      "total_hldr_eqy_exc_min_int",
+      "diluted_eps",
+      "diluted_roe",
+      "is_audit",
+      "perf_summary"
+    ]
+  },
+  {
+    "api_name": "forecast",
+    "params": {
+      "ts_code": "000423.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "type",
+      "p_change_min",
+      "p_change_max",
+      "net_profit_min",
+      "net_profit_max",
+      "summary",
+      "change_reason"
+    ]
+  },
+  {
+    "api_name": "express",
+    "params": {
+      "ts_code": "000423.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "revenue",
+      "n_income",
+      "total_assets",
+      "total_hldr_eqy_exc_min_int",
+      "diluted_eps",
+      "diluted_roe",
+      "is_audit",
+      "perf_summary"
+    ]
+  },
+  {
+    "api_name": "forecast",
+    "params": {
+      "ts_code": "000429.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "type",
+      "p_change_min",
+      "p_change_max",
+      "net_profit_min",
+      "net_profit_max",
+      "summary",
+      "change_reason"
+    ]
+  },
+  {
+    "api_name": "express",
+    "params": {
+      "ts_code": "000429.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "revenue",
+      "n_income",
+      "total_assets",
+      "total_hldr_eqy_exc_min_int",
+      "diluted_eps",
+      "diluted_roe",
+      "is_audit",
+      "perf_summary"
+    ]
+  },
+  {
+    "api_name": "forecast",
+    "params": {
+      "ts_code": "000529.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "type",
+      "p_change_min",
+      "p_change_max",
+      "net_profit_min",
+      "net_profit_max",
+      "summary",
+      "change_reason"
+    ]
+  },
+  {
+    "api_name": "express",
+    "params": {
+      "ts_code": "000529.SZ",
+      "start_date": "20210901",
+      "end_date": "20220328"
+    },
+    "fields": [
+      "ts_code",
+      "ann_date",
+      "end_date",
+      "revenue",
+      "n_income",
+      "total_assets",
+      "total_hldr_eqy_exc_min_int",
+      "diluted_eps",
+      "diluted_roe",
+      "is_audit",
+      "perf_summary"
+    ]
+  }
+]

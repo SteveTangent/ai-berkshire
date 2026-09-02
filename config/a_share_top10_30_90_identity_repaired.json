@@ -1,0 +1,42 @@
+{
+  "schema": "BerkshireNativeAcceptance.v1",
+  "freeze_dates": ["20220110", "20220328"],
+  "mode": "HISTORICAL_DISCLOSURE_RECONSTRUCTION",
+  "scope_selection": "Same two dates and 12 companies as the original engineering sample, no change based on outcomes. New provider views repair known identifier leaks; old paid calls remain engineering audit only.",
+  "companies": ["000002.SZ","000006.SZ","000009.SZ","000011.SZ","000026.SZ","000157.SZ","000333.SZ","000400.SZ","000402.SZ","000423.SZ","000429.SZ","000529.SZ"],
+  "ledgers": ["../../.cache/asv3_quant/council_historical_full_alpha_replay/tushare-pit-full.sqlite", "local/top10-data-20260831/source.sqlite"],
+  "collection_receipts": "local/top10-data-20260831",
+  "filing_directory": "local/top10-public-filings-20260831",
+  "filing_observations": "config/a_share_top10_filing_observations.json",
+  "recent_catalog": "local/top10-recent-catalog-20260831/catalog-summary.json",
+  "alpha_source_lock": "config/a_share_alpha_source_lock.json",
+  "market_start": "20210901",
+  "disclosure_start": "20210901",
+  "alpha_windows": [20,60],
+  "top_n": 10,
+  "research_horizon_trading_days": [30,90],
+  "background_horizon_years": [5,10],
+  "measurement_horizons": [30,90],
+  "primary_horizons": [30,90],
+  "inference": "two-date descriptive diagnostic; no Alpha significance claim",
+  "model_id": "deepseek-v4-flash",
+  "arms": ["NATIVE_FOUR","WITH_ALPHA"],
+  "provider_dispatch_authorized": false,
+  "capital_protocol": "config/a_share_top10_30_90_capital_protocol.json",
+  "issuer_identity_aliases": {
+    "000011.SZ": ["深圳市物业发展总公司", "深圳市物业发展（集团）股份有限公司"]
+  },
+  "alias_provenance": "Both additional issuer names are verbatim in the saved C004 original-issuer business excerpt. Display-only redaction, no new financial or market evidence.",
+  "external_blockers": [
+    {"id":"NEWS_PROVIDER_DAILY_LIMIT","detail":"Existing Tushare-compatible source returned daily quota error; no retry. Full company/market news remains unavailable."},
+    {"id":"KEY_ANNOUNCEMENT_ACCESS_UNVERIFIED","detail":"Existing anns_d permission error; bounded CNINFO title catalog supplements clues, not full material-announcement body coverage."}
+  ],
+  "evidence_policy": {
+    "profile": "USER_APPROVED_AVAILABLE_EVIDENCE_DIAGNOSTIC",
+    "approved": true,
+    "approved_by": "user",
+    "authorization_record": "2026-08-31 current task: user approved public supplementation, proceeding with existing resources if incomplete, Flash research and 30/90 trading-day returns. Later asked to resolve problems and restore total CNY 100000 standard. This local rebuild does not authorize new provider calls after the paused continuation.",
+    "accepted_gaps": ["NEWS_PROVIDER_DAILY_LIMIT","KEY_ANNOUNCEMENT_ACCESS_UNVERIFIED"],
+    "limitations": ["Do not infer absence of news or risk from missing coverage.","Title indexes are not reviewed document bodies.","Contemporary industry membership/index evidence is incomplete; no measured industry-relative performance claim.","True source retrieval is in 2026; this is disclosure reconstruction, not strict historical observation-time PIT.","Known issuer names are masked, but business clues can identify companies and hosted-model historical knowledge cannot be frozen."]
+  }
+}

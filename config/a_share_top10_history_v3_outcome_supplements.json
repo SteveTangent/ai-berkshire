@@ -1,0 +1,47 @@
+{
+  "schema": "BerkshireOutcomeSourceSupplements.v1",
+  "status": "APPROVED_SOURCE_BOUND_OUTCOME_ONLY",
+  "created_at": "2026-09-02T09:30:00+08:00",
+  "approval_record": "User approved repairing small source-bound company-action issues, recording them, and continuing the comprehensive V3 return validation without changing frozen candidates or ranks.",
+  "allowed_operations": [
+    "replace_incomplete_cash_dividend_with_issuer_total"
+  ],
+  "raw_price_source_changed": false,
+  "candidate_membership_changed": false,
+  "asv3_strategy_used": false,
+  "records": [
+    {
+      "record_id": "600188.SH:20220714:issuer-total-cash",
+      "operation": "replace_incomplete_cash_dividend_with_issuer_total",
+      "ts_code": "600188.SH",
+      "ex_date": "20220714",
+      "target_field": "cash_div_tax",
+      "expected_value": "1.6",
+      "replacement_value": "2.00",
+      "expected_normalized_row_sha256": "b902ed506a8491019ee18ffd103583ad27849e99e096376ff78bee0204967e34",
+      "provider_source": {
+        "source_id": "baostock_python_query",
+        "query_sha256": "c963c67add392d2443a3e42dfce820f6c4ed9c7702ce9f0c8242e458b89d020d",
+        "snapshot_file_sha256": "17cead209054dac553abe4da743f056d415421b7849f4d40d11cd54349c96d18",
+        "snapshot_payload_sha256": "2c301a0a49b7d378489181efc049c03db62447e94ce5a8da0c508e4a1dbcfacf",
+        "raw_row_sha256": "181070d4caf80a17ba3f5e62f1cd6c00fd033b5c456476a30a7095c430d6cc0b"
+      },
+      "issuer_evidence": {
+        "source_url": "https://static.cninfo.com.cn/finalpage/2022-07-08/1213984600.PDF",
+        "path": "local/berkshire-top10-history-team-v3-final/outcome-source-evidence/600188-20220714-2021-dividend-implementation.pdf",
+        "file_sha256": "5eca0364b141f5a855525a6a38aaf9b904f41619d0a07d81a228c903fe5edfdb",
+        "announcement_date": "20220708",
+        "record_date": "20220713",
+        "ex_date": "20220714",
+        "pay_date": "20220714",
+        "ordinary_cash_div_tax": "1.60",
+        "special_cash_div_tax": "0.40",
+        "total_cash_div_tax": "2.00",
+        "differential_distribution": false,
+        "pages_one_based": [1, 2],
+        "fact": "The implementation announcement states CNY 1.60 ordinary cash plus CNY 0.40 special cash, totaling CNY 2.00 per A share before tax."
+      }
+    }
+  ],
+  "payload_sha256": "bf3f4309ad353d3a9c273110e29762191fa4fedc40593943920d6c13b80a9888"
+}

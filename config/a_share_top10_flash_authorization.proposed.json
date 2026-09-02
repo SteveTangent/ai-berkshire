@@ -1,0 +1,30 @@
+{
+  "schema": "BerkshireFlashAuthorization.v1",
+  "approved": false,
+  "approved_by": null,
+  "approval_status": "PROPOSAL_ONLY_AWAITING_USER_CONFIRMATION_AND_CORE_DATA",
+  "model_id": "deepseek-v4-flash",
+  "endpoint": "https://api.deepseek.com/chat/completions",
+  "freeze_times": [
+    "2022-01-10T15:30:00+08:00",
+    "2022-03-28T15:30:00+08:00"
+  ],
+  "input_hashes": [
+    "18095ba052768a66051bf85cfc1e776f9834a46826a4bc6623cda52a25891b2a",
+    "817711c32d5ff6485801855e7e4b4c81d62ba372a1316acf1f375ee72859fd49",
+    "0cd4046cf1b45475913aa961dd75f8be2c109ec0372a4b9a0a0d879eb383e466",
+    "1fd59161b6c3d21a60e61851a6bd27d7a9eaa5f2a32338ec8971ce1517a79f0d"
+  ],
+  "workers": 2,
+  "retries": 0,
+  "fallback": false,
+  "max_requests": 42,
+  "max_input_tokens": 1344000,
+  "max_output_tokens": 344064,
+  "max_completion_tokens": 8192,
+  "max_prompt_tokens": 256000,
+  "max_tool_rounds": 2,
+  "max_cost_usd": "1.10",
+  "note": "This is NOT approval. New core evidence requires a new immutable source bundle and matching input hashes before any dispatch. No timeout, validation failure, or provider refusal may trigger automatic retry or another model.",
+  "proposed_comparison": "Same 12 companies, native four researchers plus lead versus same four plus price-volume researcher plus separate lead. Identical four researcher requests may be reused across arms only."
+}

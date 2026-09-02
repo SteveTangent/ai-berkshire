@@ -943,6 +943,22 @@ def _benchmark_return(indexed: dict[str, Any], entry: str, exit_day: str) -> Dec
     return prices[1] / prices[0] - ONE
 
 
+def affordable_lot_shares(budget: Decimal, price: Decimal, day: str,
+                          protocol: dict[str, Any], lot_size: int = 100) -> Decimal:
+    """Maximum whole-lot quantity including entry costs; no future inputs."""
+    _need(budget.is_finite() and budget > 0 and price.is_finite() and price > 0
+          and type(lot_size) is int and lot_size > 0, "INVALID_SIZING_INPUT", "positive budget/price/lot")
+    low, high = 0, int(budget // (price * lot_size))
+    while low < high:
+        middle = (low + high + 1) // 2
+        notional = price * middle * lot_size
+        if notional + _fees(notional, day, "BUY", protocol)["total"] <= budget:
+            low = middle
+        else:
+            high = middle - 1
+    return Decimal(low * lot_size)
+
+
 def _event(period: dict[str, Any], candidate: dict[str, Any], horizon: int,
            payload: dict[str, Any], protocol: dict[str, Any], sessions: list[str],
            benchmark: dict[str, Any], indices: dict[str, Any], scenario: str | None = None) -> dict[str, Any]:
@@ -978,15 +994,27 @@ def _event(period: dict[str, Any], candidate: dict[str, Any], horizon: int,
         indexed = indices[symbol]
         tick = _number(protocol["price_tick"], "price_tick", positive=True)
         entry_open, unavailable = _open(security, indexed, entry, "BUY", tick)
+        budget = _number(protocol["event_notional_cny"], "event_notional_cny", positive=True) if "event_notional_cny" in protocol else None
+        shares = Decimal(protocol["shares_per_event"])
+        if budget is not None and not unavailable:
+            assert entry_open is not None
+            shares = affordable_lot_shares(budget, entry_open, entry, protocol)
+            if not shares:
+                unavailable = "INSUFFICIENT_CASH_FOR_100_SHARE_LOT_INCLUDING_COSTS"
         if unavailable:
             benchmark_return = _benchmark_return(benchmark, entry, planned_exit)
             event.update(status="ENTRY_NOT_EXECUTED_CASH", entry_unavailable_reason=unavailable,
                          gross_return="0", net_return="0", benchmark_return=_text(benchmark_return),
                          gross_excess_return=_text(-benchmark_return), net_excess_return=_text(-benchmark_return),
                          costs_total="0", corporate_actions=[], exit_shares="0")
+            if budget is not None:
+                event.update(shares_at_entry="0", initial_capital_including_entry_costs=_text(budget),
+                             entry_cash_residual_cny=_text(budget), net_assets_at_exit_cny=_text(budget),
+                             cash_at_exit_net_of_tax_provision_cny=_text(budget), dividend_receivable_cny="0",
+                             gross_profit="0", net_profit="0")
             return event
         assert entry_open is not None
-        shares = Decimal(protocol["shares_per_event"])
+        event["shares_at_entry"] = _text(shares)
         _check_reported_volume(indexed, entry, shares, "BUY")
         event["actual_entry_date"] = entry
         settlement: dict[str, Any] | None = None
@@ -1023,11 +1051,12 @@ def _event(period: dict[str, Any], candidate: dict[str, Any], horizon: int,
         exit_day = event["actual_exit_date"]
         buy_notional, sell_notional = entry_open * shares, exit_open * settlement["exit_shares"]
         buy_fees, sell_fees = _fees(buy_notional, entry, "BUY", protocol), _fees(sell_notional, exit_day, "SELL", protocol)
-        initial_capital = buy_notional + buy_fees["total"]
+        entry_debit = buy_notional + buy_fees["total"]
+        initial_capital = budget if budget is not None else entry_debit
         costs = buy_fees["total"] + sell_fees["total"] + settlement["dividend_tax"]
         gross_profit = sell_notional + settlement["cash_gross"] - buy_notional
         net_profit = gross_profit - costs
-        gross_return, net_return = gross_profit / buy_notional, net_profit / initial_capital
+        gross_return, net_return = gross_profit / (budget if budget is not None else buy_notional), net_profit / initial_capital
         benchmark_return = _benchmark_return(benchmark, entry, exit_day)
         event.update(
             status="COMPLETE", entry_open=_text(entry_open), exit_open=_text(exit_open),
@@ -1048,6 +1077,13 @@ def _event(period: dict[str, Any], candidate: dict[str, Any], horizon: int,
             cash_receivable_gross=_text(settlement["cash_receivable_gross"]),
             exit_shares=_text(settlement["exit_shares"]), corporate_actions=settlement["actions"],
         )
+        if budget is not None:
+            residual = budget - entry_debit
+            event.update(entry_cash_residual_cny=_text(residual),
+                         cash_at_exit_net_of_tax_provision_cny=_text(residual + sell_notional - sell_fees["total"] + settlement["cash_received_gross"] - settlement["dividend_tax"]),
+                         dividend_receivable_cny=_text(settlement["cash_receivable_gross"]),
+                         net_assets_at_exit_cny=_text(budget + net_profit),
+                         return_denominator="fixed_slot_budget_including_cash")
     except OutcomeBlocked as exc:
         event["blocker"] = {"code": exc.code, "detail": exc.detail}
         if exc.audit:
@@ -1171,6 +1207,8 @@ def _validate(payload: Any, protocol: Any) -> list[str]:
         _need(protocol["expected_candidates_per_period"] <= 30,
               "INVALID_PROTOCOL_NUMBER", "this study cannot expand the frozen Top30")
         _need(protocol["shares_per_event"] % 100 == 0, "INVALID_PROTOCOL_NUMBER", "shares_per_event must be a 100-share lot")
+        if "event_notional_cny" in protocol:
+            _number(protocol["event_notional_cny"], "event_notional_cny", positive=True)
         delay = protocol.get("maximum_exit_delay_sessions", 0)
         _need(type(delay) is int and 0 <= delay <= 5, "INVALID_PROTOCOL_NUMBER", "maximum_exit_delay_sessions")
         if "fractional_share_policy" in protocol:
@@ -1339,7 +1377,8 @@ def run_study(payload: dict[str, Any], protocol: dict[str, Any]) -> dict[str, An
         "corporate_action_evidence_audit": corporate_action_evidence_audit,
         "limitations": [
             "Daily open is the first reported trade, not proof of an order-book fill.",
-            "Equal-weight independent 100-share-event returns are not a funded portfolio or NAV.",
+            ("Fixed-budget independent events include cash; they do not constitute a continuous-account NAV."
+             if "event_notional_cny" in protocol else "Equal-weight independent 100-share-event returns are not a funded portfolio or NAV."),
             "The benchmark is a price index, without index dividends or tradable-product costs.",
             "Dividend receivables are not reinvested or discounted; tax is a calendar-boundary model.",
             "Raw pre_close continuity detects unexplained adjustments but is not an independent issuer action source.",

@@ -1,0 +1,47 @@
+{
+  "schema": "BerkshireTop10HistoryCoverageConfig.v1",
+  "approved_by": "user",
+  "approved_at": "2026-09-01",
+  "objective": "Audit all 20 historical freeze dates for complete no-outcome Berkshire Agent input coverage and execution-calendar readiness before any full paid batch is prepared.",
+  "scope_sources": [
+    {
+      "path": "docs/evaluation/2026-09-01-berkshire-sector-evidence-causal/artifacts/development-scopes.json.gz",
+      "sha256": "e9d4ce2962b09426cea378dc9b1f10aefed18a1560703bd50db6d714420c320f"
+    },
+    {
+      "path": "docs/evaluation/2026-09-01-berkshire-sector-evidence-causal/artifacts/limited-validation-scopes.json.gz",
+      "sha256": "15cd781506557a8aef3c87184de640c1c8bf859f195195e45967decc16a14e91"
+    },
+    {
+      "path": "docs/evaluation/2026-09-01-berkshire-top10-history-coverage/artifacts/completion-scopes-v2.json.gz",
+      "sha256": "975b5e7f05f29863c905efe0ae0da37a787ae3735f1f8c222dddf21f28415d6f"
+    }
+  ],
+  "candidate_release": {
+    "path": "config/upstream_berkshire_recency_candidate_release.json",
+    "sha256": "8c0146afaef01d420bfa9b33a5e1b406c3100bec0eeca3e63519dffee702bd11"
+  },
+  "capital_protocol_source": {
+    "path": "third_party/ai-berkshire/config/a_share_batched_team_capital_protocol.json",
+    "sha256": "68a4fd915272bec913dc8e521e17d96ccad280c2e5905255f4b5d8a6b7bc8d62"
+  },
+  "expected_date_count": 20,
+  "active_scope_arm": "L0_ALL_CURRENT_SMD",
+  "operational_scope_minimum": 11,
+  "operational_scope_maximum": 64,
+  "specialist_batch_maximum": 12,
+  "specialist_role_count": 5,
+  "team_lead_calls_per_date": 1,
+  "research_list_maximum": 10,
+  "measurement_horizons_trading_days": [30, 60, 90, 120],
+  "maximum_exit_delay_trading_days": 5,
+  "output": "docs/evaluation/2026-09-01-berkshire-top10-history-coverage/coverage-audit.json",
+  "safety": {
+    "outcomes_read_for_selection": false,
+    "model_calls": 0,
+    "network_calls": 0,
+    "automatic_truncation": false,
+    "asv3_strategy_runtime": false,
+    "formal_purchase_enabled": false
+  }
+}

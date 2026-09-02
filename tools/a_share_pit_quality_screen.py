@@ -34,10 +34,10 @@ PHASE3_ATTESTATION_SCHEMA = "AsharePITPhase3Attestation.v1"
 PHASE3_RELEASE_SCHEMA = "AsharePITPhase3Release.v1"
 PHASE3_RELEASE_PATH = "config/a_share_pit_phase3_release.json"
 PHASE5_RELEASE_PATH = "config/a_share_pit_phase5_release.json"
-TOOL_VERSION = "ai-berkshire.a-share-pit-quality-screen.2"
+TOOL_VERSION = "ai-berkshire.a-share-pit-quality-screen.3"
 CANONICAL_WORKFLOW = "skills/quality-screen.md"
 ADAPTER_PATH = "tools/a_share_pit_quality_screen.py"
-CANONICAL_WORKFLOW_SHA256 = "8f1b5539ffaaf512f2dc73a714c1aa0d31ae58c2f598ba15f86990bca3f11a40"
+CANONICAL_WORKFLOW_SHA256 = "94d6c9fc5b1741a3f4d1738add3261a5cb6295880730f8a87ba0abbf64eb56fc"
 LOCKED_UPSTREAM_COMMIT = "58d09b1c825f3531ae3eace7d1216560511520b2"
 APPROVED_FORK_REPOSITORY = "https://github.com/SteveTangent/ai-berkshire.git"
 APPROVED_FORK_ORIGIN_URLS = {
@@ -1754,6 +1754,7 @@ def _roe_check(
     *,
     listed_under_ten_years: bool,
     required_annual_year: int,
+    annual_count: int | None = None,
 ) -> tuple[dict[str, Any], list[Decimal]]:
     direct_years = (
         _latest_consecutive_available_years(
@@ -1768,6 +1769,10 @@ def _roe_check(
             values, ("roe_pct",), 10, end_year=required_annual_year
         )
     )
+    if annual_count is not None:
+        direct_years = _latest_consecutive_years(
+            values, ("roe_pct",), annual_count, end_year=required_annual_year
+        )
     if not direct_years:
         return (
             _check(
@@ -1799,12 +1804,13 @@ def _roe_check(
 
 
 def _five_year_fcf_check(
-    values: Mapping[str, Mapping[int, Decimal]], *, required_annual_year: int
+    values: Mapping[str, Mapping[int, Decimal]], *, required_annual_year: int,
+    annual_count: int = 5,
 ) -> dict[str, Any]:
     years = _latest_consecutive_years(
         values,
         ("operating_cash_flow_cny", "capital_expenditure_cash_paid_cny"),
-        5,
+        annual_count,
         end_year=required_annual_year,
     )
     if not years:
@@ -1815,7 +1821,7 @@ def _five_year_fcf_check(
             value=None,
             unit="CNY",
             threshold=">=0",
-            reason="five consecutive annual CFO and capex observations are unavailable",
+            reason=f"{annual_count} required consecutive annual CFO and capex observations are unavailable",
         )
     capex = [values["capital_expenditure_cash_paid_cny"][year] for year in years]
     if any(item < 0 for item in capex):
@@ -1855,7 +1861,10 @@ def _interest_check(
     company_type: str,
     *,
     required_annual_year: int,
+    ebit_basis: str = "provided_or_profit_plus_interest",
 ) -> dict[str, Any]:
+    if ebit_basis not in {"provided_or_profit_plus_interest", "profit_plus_disclosed_interest"}:
+        raise InputContractError("unknown EBIT input basis")
     if company_type == "unknown":
         return _check(
             3,
@@ -1886,7 +1895,7 @@ def _interest_check(
         )
         if required_period in blocked.get(metric, ())
     }
-    if "ebit_cny" in blocked_required or "interest_expense_cny" in blocked_required:
+    if ("ebit_cny" in blocked_required and ebit_basis == "provided_or_profit_plus_interest") or "interest_expense_cny" in blocked_required:
         return _check(
             3,
             "interest_coverage",
@@ -1897,7 +1906,7 @@ def _interest_check(
             periods=(required_annual_year,),
             reason="the anchored annual direct EBIT or interest record is blocked",
         )
-    if required_annual_year in values.get("ebit_cny", {}):
+    if ebit_basis == "provided_or_profit_plus_interest" and required_annual_year in values.get("ebit_cny", {}):
         years = _latest_consecutive_years(
             values,
             ("ebit_cny", "interest_expense_cny"),
@@ -1915,7 +1924,7 @@ def _interest_check(
                 unit="times",
                 threshold=">=2",
                 periods=(required_annual_year,),
-                reason="the anchored annual total-profit fallback record is blocked",
+                reason="the anchored annual total-profit record for the declared EBIT basis is blocked",
             )
         years = _latest_consecutive_years(
             values,
@@ -2012,11 +2021,12 @@ def _margin_series(
 
 
 def _gross_margin_check(
-    values: Mapping[str, Mapping[int, Decimal]], *, required_annual_year: int
+    values: Mapping[str, Mapping[int, Decimal]], *, required_annual_year: int,
+    annual_count: int = 5,
 ) -> tuple[dict[str, Any], list[Decimal]]:
     years, observations = _margin_series(
         values,
-        count=5,
+        count=annual_count,
         gross=True,
         required_annual_year=required_annual_year,
     )
@@ -2030,7 +2040,7 @@ def _gross_margin_check(
                 unit="percent",
                 threshold=">=15",
                 periods=years or (),
-                reason="five consecutive annual positive-revenue gross margins are unavailable",
+                reason=f"{annual_count} required consecutive annual positive-revenue gross margins are unavailable",
             ),
             [],
         )
@@ -2044,19 +2054,20 @@ def _gross_margin_check(
             unit="percent",
             threshold=">=15",
             periods=years,
-            reason="arithmetic mean of five annual gross margins",
+            reason=f"arithmetic mean of {annual_count} annual gross margins",
         ),
         observations,
     )
 
 
 def _cash_conversion_check(
-    values: Mapping[str, Mapping[int, Decimal]], *, required_annual_year: int
+    values: Mapping[str, Mapping[int, Decimal]], *, required_annual_year: int,
+    annual_count: int = 5,
 ) -> tuple[dict[str, Any], list[Decimal]]:
     years = _latest_consecutive_years(
         values,
         ("operating_cash_flow_cny", "net_profit_total_cny"),
-        5,
+        annual_count,
         end_year=required_annual_year,
     )
     if not years:
@@ -2068,7 +2079,7 @@ def _cash_conversion_check(
                 value=None,
                 unit="times",
                 threshold=">=0.7",
-                reason="five consecutive annual CFO and net-profit observations are unavailable",
+                reason=f"{annual_count} required consecutive annual CFO and net-profit observations are unavailable",
             ),
             [],
         )
@@ -2101,7 +2112,7 @@ def _cash_conversion_check(
             unit="times",
             threshold=">=0.7",
             periods=years,
-            reason="arithmetic mean of five annual CFO/net-profit ratios",
+            reason=f"arithmetic mean of {annual_count} annual CFO/net-profit ratios",
         ),
         observations,
     )
@@ -2112,8 +2123,14 @@ def _net_margin_check(
     *,
     listed_under_ten_years: bool,
     required_annual_year: int,
+    annual_count: int | None = None,
 ) -> tuple[dict[str, Any], list[Decimal]]:
-    if listed_under_ten_years:
+    if annual_count is not None:
+        years, observations = _margin_series(
+            values, count=annual_count, gross=False,
+            required_annual_year=required_annual_year,
+        )
+    elif listed_under_ten_years:
         years = _latest_consecutive_available_years(
             values,
             ("revenue_cny", "net_profit_total_cny"),
@@ -2146,7 +2163,7 @@ def _net_margin_check(
                 unit="percent",
                 threshold=">=5",
                 periods=years or (),
-                reason="the required consecutive annual net-margin window (ten years, or at least five since listing) is unavailable",
+                reason="the required consecutive annual net-margin window is unavailable; missing old-company history is not a short-listing exemption",
             ),
             [],
         )
@@ -2172,6 +2189,7 @@ def _dilution_check(
     *,
     lineage_complete: bool,
     freeze_at: datetime,
+    listing_date: date | None = None,
 ) -> dict[str, Any]:
     if not snapshots:
         return _check(
@@ -2200,8 +2218,13 @@ def _dilution_check(
         target_start = end_date.replace(year=end_date.year - 5)
     except ValueError:
         target_start = end_date.replace(year=end_date.year - 5, day=28)
+    short_listing = listing_date is not None and listing_date > target_start
+    if short_listing and listing_date is not None:
+        target_start = listing_date
     eligible_starts = [
-        item for item in snapshots if item["as_of_date_value"] <= target_start
+        item for item in snapshots
+        if (target_start <= item["as_of_date_value"] <= end_date
+            if short_listing else item["as_of_date_value"] <= target_start)
     ]
     if not eligible_starts:
         return _check(
@@ -2214,9 +2237,13 @@ def _dilution_check(
             periods=(target_start.isoformat(), end_date.isoformat()),
             reason="the five-year starting share snapshot is unavailable",
         )
-    start_snapshot = max(eligible_starts, key=lambda item: item["as_of_date_value"])
+    # IPO window starts with the first post-listing snapshot, not pre-IPO
+    # private shares and not an arbitrary recent snapshot hiding dilution.
+    start_snapshot = (min if short_listing else max)(
+        eligible_starts, key=lambda item: item["as_of_date_value"]
+    )
     start_date = start_snapshot["as_of_date_value"]
-    if (target_start - start_date).days > 31:
+    if abs((target_start - start_date).days) > 31:
         return _check(
             7,
             "five_year_adjusted_share_dilution",
@@ -2389,7 +2416,14 @@ def _apply_exemptions(
     return exemptions
 
 
-def evaluate_company(company: Mapping[str, Any], *, freeze_at: datetime) -> dict[str, Any]:
+def evaluate_company(
+    company: Mapping[str, Any], *, freeze_at: datetime,
+    history_policy: str = "frozen_legacy_minimum_five",
+    ebit_basis: str = "provided_or_profit_plus_interest",
+) -> dict[str, Any]:
+    if history_policy not in {"frozen_legacy_minimum_five", "native_available_listing_history"}:
+        raise InputContractError("unknown history policy")
+    native_history = history_policy == "native_available_listing_history"
     facts = company["facts_validated"]
     values, blocked = _selected_facts(facts)
     listing_year = company["listing_date_value"].year
@@ -2407,38 +2441,54 @@ def evaluate_company(company: Mapping[str, Any], *, freeze_at: datetime) -> dict
         if company["required_annual_year"] is not None
         else freeze_at.year - 1
     )
+    listing_periods = max(0, required_annual_year - listing_year + 1)
+    long_count = min(10, listing_periods) if native_history else None
+    short_count = min(5, listing_periods) if native_history else 5
     roe, roe_observations = _roe_check(
         values,
         listed_under_ten_years=listed_under_ten_years,
         required_annual_year=required_annual_year,
+        annual_count=long_count,
     )
     fcf = _five_year_fcf_check(
-        values, required_annual_year=required_annual_year
+        values, required_annual_year=required_annual_year, annual_count=short_count
     )
     interest = _interest_check(
         values,
         blocked,
         str(company["company_type"]),
         required_annual_year=required_annual_year,
+        ebit_basis=ebit_basis,
     )
+    interest["ebit_input_basis"] = ebit_basis
     gross, gross_observations = _gross_margin_check(
-        values, required_annual_year=required_annual_year
+        values, required_annual_year=required_annual_year, annual_count=short_count
     )
     cash_conversion, cash_conversion_observations = _cash_conversion_check(
-        values, required_annual_year=required_annual_year
+        values, required_annual_year=required_annual_year, annual_count=short_count
     )
     net_margin, net_margin_observations = _net_margin_check(
         values,
         listed_under_ten_years=listed_under_ten_years,
         required_annual_year=required_annual_year,
+        annual_count=long_count,
     )
     dilution = _dilution_check(
         company["share_snapshots_validated"],
         company["actions_validated"],
         lineage_complete=company["share_action_reconciliation_validated"] is not None,
         freeze_at=freeze_at,
+        listing_date=company["listing_date_value"] if native_history else None,
     )
     checks = [roe, fcf, interest, gross, cash_conversion, net_margin, dilution]
+    if native_history:
+        for check in checks:
+            target_years = 10 if check["index"] in (1, 6) else 5
+            check["window_limited"] = (
+                listing_periods < target_years if check["index"] in (1, 2, 4, 5, 6)
+                else (freeze_at.date() - company["listing_date_value"]).days < 1826
+                if check["index"] == 7 else False
+            )
     exemptions = _apply_exemptions(
         company,
         checks,
@@ -2467,6 +2517,7 @@ def evaluate_company(company: Mapping[str, Any], *, freeze_at: datetime) -> dict
         ]["required_annual_period_at_freeze"],
         "status": status,
         "strategy_rank": None,
+        "history_policy": history_policy,
         "checks": checks,
         "exemptions": exemptions,
         "blocked_fact_periods": blocked,

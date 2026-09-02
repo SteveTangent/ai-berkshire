@@ -29,6 +29,7 @@ import re
 import sys
 from decimal import Decimal, Context, ROUND_HALF_EVEN
 from random import Random
+from typing import Optional
 
 _CTX = Context(prec=28, rounding=ROUND_HALF_EVEN)
 
@@ -70,7 +71,7 @@ _TABLE_ROW_RE = re.compile(
 )
 
 
-def _clean_num(s: str) -> float:
+def _clean_num(s: str) -> Optional[float]:
     """把带逗号、中文逗号、各类正负号的数字字符串转为 float。
 
     支持 ASCII '-'/'+'、Unicode 减号 '−'(U+2212)、en-dash '–'(U+2013)、
@@ -152,6 +153,8 @@ def _parse_md_tables(lines: list) -> list:
                     row_label = cells[0]
                     for col_idx, cell in enumerate(cells[1:], start=1):
                         col_header = headers_raw[col_idx] if col_idx < len(headers_raw) else f'列{col_idx}'
+                        if col_header.strip().lower() in {'代码', '证券代码', '日期', '年份', 'code', 'ticker', 'date', 'year'}:
+                            continue  # Identifiers are not financial measurements.
                         # 提取 cell 中的数字+单位
                         m = re.search(
                             r'[~约]?\$?(' + _SIGN + r'[\d,，\.]+)\s*'
@@ -161,7 +164,7 @@ def _parse_md_tables(lines: list) -> list:
                         if m:
                             val = _clean_num(m.group(1))
                             unit = (m.group(2) or '').strip()
-                            if val is not None and val != 0 and abs(val) < 1e15:
+                            if val is not None and abs(val) < 1e15:
                                 results.append((row_label, col_header, val, unit, i + 1, dline))
                     i += 1
                 continue
@@ -187,7 +190,7 @@ def extract_data_points(md_text: str) -> list:
         label = re.sub(r'[\*_`]+', '', label).strip()
         if not _is_valid_label(label):
             return
-        if val is None or val == 0 or abs(val) > 1e15:
+        if val is None or abs(val) > 1e15:
             return
         # 过滤纯年份/季度
         if re.fullmatch(r'(20\d{2}|Q[1-4]|\d{4}\s*Q[1-4])', label.strip()):
@@ -243,7 +246,7 @@ def extract_data_points(md_text: str) -> list:
     return points
 
 
-def sample_points(points: list, ratio: float = 0.15, seed: int = None) -> list:
+def sample_points(points: list, ratio: float = 0.15, seed: Optional[int] = None) -> list:
     """随机抽取 ratio 比例的数据点，最少 3 个，最多 30 个。"""
     n = max(3, min(30, math.ceil(len(points) * ratio)))
     n = min(n, len(points))
@@ -277,7 +280,7 @@ def render_verdict(results: list, report_name: str = "") -> dict:
 
     返回：
       {
-        'verdict': 'PASS' | 'FAIL',
+        'verdict': 'PASS' | 'FAIL' | 'REVIEW' | 'INCOMPLETE',
         'pass_count': int,
         'fail_count': int,
         'total': int,
@@ -300,10 +303,15 @@ def render_verdict(results: list, report_name: str = "") -> dict:
 
     fail_items = []
     warn_items = []
+    missing_items = []
 
     for item in results:
         label = item.get('label', '?')
-        reported = float(item.get('reported_value', 0))
+        if 'reported_value' not in item:
+            raise ValueError('AUDIT_REPORTED_VALUE_MISSING')
+        reported = float(item['reported_value'])
+        if not math.isfinite(reported):
+            raise ValueError('AUDIT_NONFINITE_VALUE')
         unit = item.get('unit', '')
         fetched = item.get('fetched_value')
         source = item.get('fetched_source', '?')
@@ -311,18 +319,25 @@ def render_verdict(results: list, report_name: str = "") -> dict:
         source2 = item.get('fetched_source2', '')
 
         # --- 主来源比对 ---
-        if fetched is None:
-            # 没有提供核验值 → 跳过（不计入通过/失败）
-            print(f'  ⬜ [{item["id"]:>2}] {label[:35]:35s} {reported:>12.2f} {unit}  →  [未提供核验值，跳过]')
+        if fetched is None or not isinstance(source, str) or not source.strip() or source == '?':
+            # 未核验不能变成“所有抽检通过”；仍保留该数据点的分母。
+            missing_items.append({'id':item['id'], 'label':label})
+            print(f'  ⬜ [{item["id"]:>2}] {label[:35]:35s} {reported:>12.2f} {unit}  →  [核验值或来源缺失]')
             continue
 
         fetched = float(fetched)
+        if not math.isfinite(fetched):
+            raise ValueError('AUDIT_NONFINITE_VALUE')
         diff1 = _pct_diff(reported, fetched)
 
         # --- 第二来源比对（如有）---
         diff2 = None
         if fetched2 is not None:
             fetched2 = float(fetched2)
+            if not math.isfinite(fetched2):
+                raise ValueError('AUDIT_NONFINITE_VALUE')
+            if not isinstance(source2, str) or not source2.strip():
+                raise ValueError('AUDIT_SECOND_SOURCE_MISSING')
             diff2 = _pct_diff(reported, fetched2)
 
         # 判断
@@ -334,7 +349,7 @@ def render_verdict(results: list, report_name: str = "") -> dict:
             detail = f'{source}: {fetched:.2f} (偏差 {diff1*100:.2f}%)'
             if diff2 is not None:
                 detail += f'  |  {source2}: {fetched2:.2f} (偏差 {diff2*100:.2f}%)'
-        elif not pass1 and not pass2:
+        elif not pass1 and (diff2 is None or not pass2):
             status = f'{RED}❌ 不通过{RESET}'
             detail = f'{source}: {fetched:.2f} (偏差 {diff1*100:.2f}%)'
             if diff2 is not None:
@@ -372,7 +387,7 @@ def render_verdict(results: list, report_name: str = "") -> dict:
     print()
     print('-' * 70)
 
-    total = len([r for r in results if r.get('fetched_value') is not None])
+    total = len(results) - len(missing_items)
     fail_count = len(fail_items)
     warn_count = len(warn_items)
     pass_count = total - fail_count - warn_count
@@ -380,9 +395,15 @@ def render_verdict(results: list, report_name: str = "") -> dict:
     print(f'  抽检总数: {total}  |  通过: {GREEN}{pass_count}{RESET}  |  警告: {YELLOW}{warn_count}{RESET}  |  不通过: {RED}{fail_count}{RESET}')
     print()
 
-    if fail_count == 0:
-        print(f'{BOLD}{GREEN}【准出】所有抽检数据通过，报告可发布。{RESET}')
+    if not results or missing_items:
+        print(f'{BOLD}{YELLOW}【未完成】抽检为空或仍有未核验数据，不准出。{RESET}')
+        verdict = 'INCOMPLETE'
+    elif fail_count == 0 and warn_count == 0:
+        print(f'{BOLD}{GREEN}【数值抽检通过】不代替来源独立性、时点或完整报告发布审查。{RESET}')
         verdict = 'PASS'
+    elif fail_count == 0:
+        print(f'{BOLD}{YELLOW}【待复核】来源有分歧，不能自动准出。{RESET}')
+        verdict = 'REVIEW'
     else:
         print(f'{BOLD}{RED}【打回】{fail_count} 个数据点核验不通过，报告需修正后重审。{RESET}')
         print()
@@ -410,6 +431,10 @@ def render_verdict(results: list, report_name: str = "") -> dict:
         'warn_count': warn_count,
         'fail_count': fail_count,
         'total': total,
+        'expected_total': len(results),
+        'missing_count': len(missing_items),
+        'missing_items': missing_items,
+        'publication_authorized': False,
         'fail_items': fail_items,
         'warn_items': warn_items,
     }
@@ -427,7 +452,9 @@ def _force_utf8_stdio():
     """
     for stream in (sys.stdout, sys.stderr):
         try:
-            stream.reconfigure(encoding='utf-8', errors='replace')
+            reconfigure = getattr(stream, 'reconfigure', None)
+            if callable(reconfigure):
+                reconfigure(encoding='utf-8', errors='replace')
         except Exception:
             pass  # 非 TextIOWrapper（如被重定向到管道对象）时忽略
 

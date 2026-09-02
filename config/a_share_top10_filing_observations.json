@@ -1,0 +1,23 @@
+{
+  "schema": "BerkshireIssuerSummaryObservations.v1",
+  "method": "Independent transcription from original CNINFO issuer PDFs; current-year column only. Text extraction checked; visual spot checks of thousand-CNY, ten-thousand-CNY and split-page ROE tables. No source values replaced.",
+  "limits": "Five headline fields only, not an audit of every historical period or every original financial statement. Issuer and platform share the ultimate issuer; independent extraction is not independent economic confirmation.",
+  "fields": ["revenue", "n_income_attr_p", "n_cashflow_act", "basic_eps", "roe_waa"],
+  "observations": [
+    {"symbol":"000002.SZ","period":"20201231","file":"1209488270.PDF","pages":[4],"money_multiplier":"1","printed":["419111677714.12","41515544941.31","53188022243.81","3.62","20.13"]},
+    {"symbol":"000006.SZ","period":"20201231","file":"1209490151.PDF","pages":[2],"money_multiplier":"1","printed":["2934733294.89","864638857.34","-167505495.30","0.6405","12.26"]},
+    {"symbol":"000009.SZ","period":"20201231","file":"1209466144.PDF","pages":[2,3],"money_multiplier":"1","printed":["10593850771.90","661761423.40","655142169.90","0.2566","10.71"]},
+    {"symbol":"000011.SZ","period":"20201231","file":"1209492600.PDF","pages":[3,4],"money_multiplier":"1","printed":["4104374646.02","798572121.74","385497782.12","1.3399","23.47"]},
+    {"symbol":"000026.SZ","period":"20201231","file":"1209359794.PDF","pages":[2],"money_multiplier":"1","printed":["4243439952.59","294115156.04","378210505.87","0.6764","10.78"]},
+    {"symbol":"000026.SZ","period":"20211231","file":"1212535914.PDF","pages":[2],"money_multiplier":"1","printed":["5243733540.93","387840282.95","547249108.45","0.9036","13.39"]},
+    {"symbol":"000157.SZ","period":"20201231","file":"1209491588.PDF","pages":[2,3],"money_multiplier":"1","printed":["65108942242.75","7280671792.59","7421753673.31","0.98","16.70"]},
+    {"symbol":"000333.SZ","period":"20201231","file":"1209870313.PDF","pages":[3],"money_multiplier":"1000","printed":["284221249","27222969","29557117","3.93","24.95"]},
+    {"symbol":"000400.SZ","period":"20201231","file":"1209658162.PDF","pages":[2],"money_multiplier":"1","printed":["11191201681.05","715964046.95","783466700.18","0.7101","8.42"]},
+    {"symbol":"000402.SZ","period":"20201231","file":"1209488405.PDF","pages":[2],"money_multiplier":"1","printed":["18121373449.03","2498437474.76","9889877867.85","0.84","7.02"]},
+    {"symbol":"000423.SZ","period":"20201231","file":"1209419528.PDF","pages":[2],"money_multiplier":"1","printed":["3409437164.01","43289251.31","800834183.65","0.07","0.44"]},
+    {"symbol":"000423.SZ","period":"20211231","file":"1212685159.PDF","pages":[2],"money_multiplier":"10000","printed":["384898.57","44044","280090.25","0.6800","4.46"]},
+    {"symbol":"000429.SZ","period":"20201231","file":"1209567048.PDF","pages":[2],"money_multiplier":"1","printed":["3790348876.26","867842774.78","2636187241.05","0.42","8.27"]},
+    {"symbol":"000429.SZ","period":"20211231","file":"1212581205.PDF","pages":[3],"money_multiplier":"1","printed":["5288057677.93","1700406981.99","3669744721.16","0.81","20.11"]},
+    {"symbol":"000529.SZ","period":"20201231","file":"1209830727.PDF","pages":[2],"money_multiplier":"1","printed":["3394669520.30","301791718.84","575580973.18","0.52","16.64"]}
+  ]
+}

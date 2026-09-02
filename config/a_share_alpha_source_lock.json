@@ -1,0 +1,14 @@
+{
+  "repository": "https://github.com/microsoft/qlib",
+  "commit": "79633dd9506ea689e5400dea0197717b5b3d74b7",
+  "retrieved_at": "2026-08-31",
+  "files": {
+    "qlib/contrib/data/loader.py": "814b7f7ab3d418ae3c87ce352220080b239eba2670eac9e38376b794be4075cb",
+    "qlib/data/ops.py": "6f648355725a85a9f17528d864281fc065f8a4f887261a9909f7495d5db42760"
+  },
+  "families": ["ROC", "MA", "BETA", "RSQR", "STD", "VMA", "CORR"],
+  "windows": [20, 60],
+  "input_units": {"close": "CNY", "vol": "hands (100 shares)", "adj_factor": "dimensionless"},
+  "local_profile": "Full windows required; UNKNOWN rather than Qlib partial-window values. Never score, gate, rank or predict returns.",
+  "license": "MIT; copyright Microsoft"
+}
