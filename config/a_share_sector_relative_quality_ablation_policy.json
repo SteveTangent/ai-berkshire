@@ -1,0 +1,58 @@
+{
+  "schema_version": "AshareSectorRelativeQualityAblationPolicy.v1",
+  "policy_id": "berkshire_sector_relative_quality_two_arm_v1",
+  "authorized_at": "2026-09-02",
+  "authorization": "After the unchanged native Berkshire screen, compare industry-relative financial quality with the same company selector restricted to contemporaneously observable mainline industries.",
+  "posture": "DEVELOPMENT_ABLATION_NOT_CURRENT_ARCHITECTURE_OR_ALPHA_PROOF",
+  "reference_arm_order": [
+    "N0_NATIVE_ELIGIBLE",
+    "L0_ALL_CURRENT_SMD",
+    "Q1_QUALITY_PLUS_DIRECT",
+    "Q2_MODERATE_QUALITY_PLUS_SMD"
+  ],
+  "new_arm_order": [
+    "R1_SECTOR_RELATIVE_QUALITY",
+    "R2_MAINLINE_SECTOR_RELATIVE_QUALITY"
+  ],
+  "sector_relative_quality": {
+    "primary_representatives_per_industry": 1,
+    "second_representative_minimum_native_industry_size": 10,
+    "maximum_representatives_per_industry": 2,
+    "order": [
+      "strong_pillar_count_desc",
+      "recent_median_roe_pct_desc",
+      "positive_fcf_ratio_desc",
+      "earnings_variability_asc",
+      "symbol_asc"
+    ],
+    "method": "LEXICOGRAPHIC_EXISTING_FINANCIAL_EVIDENCE_NO_WEIGHTED_SUM",
+    "target_scope": {
+      "preferred_minimum": 35,
+      "preferred_maximum": 45,
+      "force_fill": false,
+      "automatic_truncation": false
+    }
+  },
+  "mainline_sector": {
+    "signals": [
+      "sector_excess_vs_csi300_60_positive",
+      "sector_excess_vs_csi300_120_positive",
+      "sector_breadth_above_ma60_at_least_0_50"
+    ],
+    "minimum_signals_required": 2,
+    "positive_absolute_return_required": false,
+    "method": "TWO_OF_THREE_RELATIVE_TREND_AND_BREADTH_NO_WEIGHTED_SUM",
+    "target_scope": {
+      "minimum_for_top10_research": 10,
+      "preferred_maximum": 45,
+      "force_fill": false,
+      "automatic_truncation": false
+    }
+  },
+  "return_based_tuning_allowed": false,
+  "model_allowed": false,
+  "agent_allowed": false,
+  "automatic_retry_allowed": false,
+  "fallback_allowed": false,
+  "formal_purchase_enabled": false
+}
