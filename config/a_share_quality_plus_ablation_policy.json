@@ -1,0 +1,51 @@
+{
+  "schema_version": "AshareQualityPlusAblationPolicy.v1",
+  "policy_id": "berkshire_quality_plus_two_arm_v1",
+  "authorized_at": "2026-09-02",
+  "authorization": "Preserve the native Berkshire quality-screen unchanged, then compare a stricter numeric Quality-Plus boundary with a moderate four-pillar Quality-Plus boundary followed by recomputed S/M/D industry representatives.",
+  "posture": "DEVELOPMENT_ABLATION_NOT_CURRENT_ARCHITECTURE_OR_ALPHA_PROOF",
+  "reference_arms": [
+    "N0_NATIVE_ELIGIBLE",
+    "L0_ALL_CURRENT_SMD"
+  ],
+  "target_scope": {
+    "preferred_minimum": 35,
+    "preferred_maximum": 45,
+    "force_fill": false,
+    "automatic_truncation": false
+  },
+  "direct": {
+    "arm_id": "Q1_QUALITY_PLUS_DIRECT",
+    "native_status": "PASS_STRICT",
+    "interest_na_allowed": true,
+    "checks": {
+      "ten_year_average_roe": {"operator": ">=", "value": "15"},
+      "five_year_cumulative_free_cash_flow": {"operator": ">", "value": "0"},
+      "interest_coverage": {"operator": ">=", "value": "5"},
+      "five_year_average_gross_margin": {"operator": ">=", "value": "25"},
+      "five_year_average_ocf_to_net_profit": {"operator": ">=", "value": "1"},
+      "ten_year_average_net_margin": {"operator": ">=", "value": "10"},
+      "five_year_adjusted_share_dilution": {"operator": "<=", "value": "10"}
+    },
+    "capacity_calibration": "COUNTS_ONLY_NO_OUTCOMES"
+  },
+  "moderate_then_smd": {
+    "arm_id": "Q2_MODERATE_QUALITY_PLUS_SMD",
+    "native_status": "PASS_STRICT",
+    "minimum_strong_pillars": 2,
+    "maximum_weak_pillars": 0,
+    "severe_recent_deterioration_allowed": false,
+    "representatives_per_industry": {
+      "structural": 1,
+      "market_relative": 1,
+      "defensive": 1
+    },
+    "selection_method": "RECOMPUTE_CURRENT_SMD_INSIDE_MODERATE_POOL_NO_WEIGHTED_SUM"
+  },
+  "return_based_tuning_allowed": false,
+  "model_allowed": false,
+  "agent_allowed": false,
+  "automatic_retry_allowed": false,
+  "fallback_allowed": false,
+  "formal_purchase_enabled": false
+}
