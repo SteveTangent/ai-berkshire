@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 import sqlite3
 import subprocess
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable, Mapping, Sequence, cast
 
 
 FORK = Path(__file__).resolve().parents[1]
@@ -86,18 +86,24 @@ def _load_config(path: Path) -> dict[str, Any]:
         and config.get("architecture_id") == "BERKSHIRE_AGENT_RESEARCH_TOP10",
         "CONFIG_IDENTITY",
     )
-    schedule = config.get("schedule")
-    require(isinstance(schedule, dict), "SCHEDULE_REQUIRED")
-    dates = schedule.get("dates")
+    schedule_value = config.get("schedule")
+    require(isinstance(schedule_value, dict), "SCHEDULE_REQUIRED")
+    schedule = cast(dict[str, Any], schedule_value)
+    dates_value = schedule.get("dates")
+    require(isinstance(dates_value, list), "SCHEDULE_DATES")
+    dates = cast(list[Any], dates_value)
     require(
-        isinstance(dates, list)
-        and len(dates) == 150
+        len(dates) == 150
         and dates == sorted(set(dates))
         and all(_date_key(item) == item for item in dates),
         "SCHEDULE_DATES",
     )
-    groups = schedule.get("groups")
-    require(isinstance(groups, dict) and set(groups) == set(GROUP_COUNTS), "GROUPS")
+    groups_value = schedule.get("groups")
+    require(
+        isinstance(groups_value, dict) and set(groups_value) == set(GROUP_COUNTS),
+        "GROUPS",
+    )
+    groups = cast(dict[str, Any], groups_value)
     members: list[str] = []
     for group, expected in GROUP_COUNTS.items():
         values = groups[group]
@@ -323,14 +329,17 @@ def _universes(master: Mapping[str, Any], dates: Iterable[str]) -> dict[str, set
 def _industry_rows(
     source: Mapping[str, Any], dates: Iterable[str], universes: Mapping[str, set[str]]
 ) -> dict[str, dict[str, Any]]:
-    snapshots = source.get("snapshots")
+    snapshot_values = source.get("snapshots")
     require(
         source.get("schema_version") == "PointInTimeIndustrySnapshots.v1"
         and source.get("point_in_time_rule")
         == "snapshot_available_from_equals_official_publication_date"
-        and isinstance(snapshots, list) and bool(snapshots),
+        and isinstance(snapshot_values, list)
+        and bool(snapshot_values)
+        and all(isinstance(row, dict) for row in snapshot_values),
         "INDUSTRY_SOURCE_CONTRACT",
     )
+    snapshots = cast(list[dict[str, Any]], snapshot_values)
     snapshots = sorted(snapshots, key=lambda row: row["available_from"])
     available = [str(row["available_from"]) for row in snapshots]
     output: dict[str, dict[str, Any]] = {}
@@ -410,7 +419,7 @@ def _task_ready(rows: list[Mapping[str, Any]], *, allow_empty: bool) -> tuple[bo
     return valid and (allow_empty or retained > 0), retained
 
 
-def _financial_inventory(rows: list[Mapping[str, Any]]) -> dict[str, Any]:
+def _financial_inventory(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     finance_groups = {
         "financial_version_ledger",
         "financial_version_ledger_repair",
