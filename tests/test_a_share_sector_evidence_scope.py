@@ -1,3 +1,4 @@
+# pyright: reportMissingImports=false
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -12,7 +13,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import a_share_sector_evidence_scope as E
 import a_share_sector_leadership as S
 import a_share_sector_leadership_ablation as A
-from a_share_top10_research import ContractError
+from a_share_top10_research import ContractError, digest
 from test_a_share_sector_leadership_ablation import published_fixture
 
 
@@ -92,3 +93,36 @@ def test_future_price_still_stops_before_any_scope_is_built():
             load(A.POLICY_PATH),
             load(E.POLICY_PATH),
         )
+
+
+def test_pit_adapter_accepts_median_member_proxy_without_running_r4():
+    evidence, context = published_fixture()
+    context["sector_price_method"] = "MEDIAN_MEMBER_PROXY"
+    context["industry_bars"] = {}
+    sector = S.build_sector_leadership(evidence, context, load(S.POLICY_PATH))
+    result = E.build_pit_evidence_scopes(evidence, sector, load(E.POLICY_PATH))
+    arms = by_arm(result)
+    expected = {
+        row["symbol"]
+        for row in sector["companies"]
+        if row["leader_labels"]
+    }
+    assert set(arms["L0_ALL_CURRENT_SMD"]["research_symbols"]) == expected
+    assert arms["L1_ALL_SINGLE_TREND_SRD"]["research_symbols"] == []
+    assert result["source_mode"] == "DIRECT_FROM_VERIFIED_PIT_SECTOR_MAP"
+    assert result["prior_ablation_output_sha256"] is None
+    assert result["returns_loaded"] is False
+    assert result["model_calls_made"] == result["agent_calls_made"] == 0
+
+
+def test_pit_adapter_rejects_future_classification_availability():
+    evidence, context = published_fixture()
+    context["sector_price_method"] = "MEDIAN_MEMBER_PROXY"
+    context["industry_bars"] = {}
+    sector = S.build_sector_leadership(evidence, context, load(S.POLICY_PATH))
+    sector["classification"]["published_at"] = "20990101"
+    body = deepcopy(sector)
+    body.pop("output_sha256")
+    sector["output_sha256"] = digest(body)
+    with pytest.raises(ContractError, match="CLASSIFICATION_IDENTITY_INVALID"):
+        E.build_pit_evidence_scopes(evidence, sector, load(E.POLICY_PATH))
