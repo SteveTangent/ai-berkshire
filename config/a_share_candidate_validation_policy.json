@@ -1,0 +1,36 @@
+{
+  "schema_version": "AshareCandidateValidationPolicy.v1",
+  "policy_id": "berkshire_candidate_validation_six_arm_v1",
+  "authorized_at": "2026-09-02",
+  "authorization": "Freeze the six deterministic post-screen Berkshire candidate arms before any outcome is read; P5 switches between the existing PIT M and D evidence by contemporaneous market regime, and C0 is a matched-industry stable-hash null.",
+  "posture": "DETERMINISTIC_CANDIDATE_EVENT_STUDY_NOT_TOP10_NOT_TRADE_NOT_ALPHA_PROOF",
+  "arm_order": [
+    "N0_NATIVE_ELIGIBLE",
+    "P2_PIT_MARKET_RELATIVE_ONLY",
+    "P3_PIT_DEFENSIVE_ONLY",
+    "P5_PIT_REGIME_SWITCH_D_OR_M",
+    "R3_MATCHED_UNIVERSE_MAINLINE_RELATIVE_QUALITY",
+    "C0_PIT_D_INDUSTRY_MATCHED_NULL"
+  ],
+  "regime_switch": {
+    "RISK_ON": "P2_PIT_MARKET_RELATIVE_ONLY",
+    "RISK_OFF": "P3_PIT_DEFENSIVE_ONLY",
+    "NEUTRAL": "UNION_P2_P3",
+    "UNKNOWN": "PAUSE_DATE_NO_FORCE_FILL"
+  },
+  "matched_null": {
+    "seed": "berkshire_candidate_validation_c0_v1_20260902",
+    "industry_source": "PIT_OFFICIAL_CSRC_MAJOR_CLASS",
+    "target_industries": "P3_PIT_DEFENSIVE_ONLY_INDUSTRIES",
+    "eligible_pool": "N0_NATIVE_ELIGIBLE_SAME_INDUSTRY",
+    "selection": "MIN_SHA256_SEED_FREEZE_INDUSTRY_SYMBOL",
+    "representatives_per_industry": 1,
+    "outcomes_allowed": false
+  },
+  "return_based_tuning_allowed": false,
+  "model_allowed": false,
+  "agent_allowed": false,
+  "automatic_retry_allowed": false,
+  "fallback_allowed": false,
+  "formal_purchase_enabled": false
+}
