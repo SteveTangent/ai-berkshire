@@ -1,0 +1,50 @@
+{
+  "schema_version": "AsharePITSmdBenchmarkAblationPolicy.v1",
+  "policy_id": "berkshire_pit_smd_benchmark_multi_arm_v1",
+  "authorized_at": "2026-09-02",
+  "authorization": "After the unchanged native Berkshire screen, decompose point-in-time S/M/D representatives and test one matched-universe mainline benchmark while preserving the current company selector.",
+  "posture": "DEVELOPMENT_DIAGNOSTIC_NOT_CURRENT_ARCHITECTURE_OR_ALPHA_PROOF",
+  "arm_order": [
+    "N0_NATIVE_ELIGIBLE",
+    "L0_ALL_CURRENT_SMD",
+    "P1_PIT_STRUCTURAL_ONLY",
+    "P2_PIT_MARKET_RELATIVE_ONLY",
+    "P3_PIT_DEFENSIVE_ONLY",
+    "P4_PIT_SMD_UNION",
+    "R1_SECTOR_RELATIVE_QUALITY",
+    "R2_MAINLINE_SECTOR_RELATIVE_QUALITY",
+    "R3_MATCHED_UNIVERSE_MAINLINE_RELATIVE_QUALITY"
+  ],
+  "pit_smd": {
+    "industry_scheme": "OFFICIAL_CSRC_LISTED_COMPANY_MAJOR_CLASS_PIT",
+    "industry_level": "MAJOR_CLASS_2_DIGIT",
+    "labels": {
+      "S": "STRUCTURAL_FINANCIAL_CANDIDATE",
+      "M": "MARKET_RELATIVE_LEADER",
+      "D": "DEFENSIVE_LEADER"
+    },
+    "one_representative_per_industry_per_label": true,
+    "union_deduplicates_symbols": true,
+    "legacy_non_pit_smd_allowed_for_causal_conclusions": false
+  },
+  "matched_mainline": {
+    "selection_benchmark_universe": "HISTORICAL_SH_SZ_MAIN_BOARD_MEMBERS_IN_OFFICIAL_SNAPSHOT",
+    "selection_benchmark_statistic": "CROSS_SECTIONAL_MEDIAN_STOCK_RETURN",
+    "relative_windows_sessions": [60, 120],
+    "signals": [
+      "sector_median_return_above_same_universe_median_60",
+      "sector_median_return_above_same_universe_median_120",
+      "sector_breadth_above_ma60_at_least_0_50"
+    ],
+    "minimum_signals_required": 2,
+    "positive_absolute_return_required": false,
+    "reuse_r1_company_selector_without_changes": true,
+    "external_return_benchmark_remains": "000300.SH_PRICE_INDEX_OPEN_TO_OPEN"
+  },
+  "return_based_tuning_allowed": false,
+  "model_allowed": false,
+  "agent_allowed": false,
+  "automatic_retry_allowed": false,
+  "fallback_allowed": false,
+  "formal_purchase_enabled": false
+}
