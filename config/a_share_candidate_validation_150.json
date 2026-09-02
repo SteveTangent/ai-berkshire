@@ -1,0 +1,203 @@
+{
+  "schema": "BerkshireCandidateValidationSchedule.v1",
+  "approved_by": "user",
+  "approved_at": "2026-09-02",
+  "architecture_id": "BERKSHIRE_AGENT_RESEARCH_TOP10",
+  "objective": "Expand the deterministic post-screen Berkshire candidate study to a fixed 150-date, ten-session schedule while preserving observed development dates, Agent-reserved dates and a final lockbox.",
+  "identity": {
+    "upstream_url": "https://github.com/xbtlin/ai-berkshire",
+    "upstream_commit": "58d09b1c825f3531ae3eace7d1216560511520b2",
+    "fork_url": "https://github.com/SteveTangent/ai-berkshire",
+    "base_fork_commit": "2633da5ade59083f029aace40981a1d70aedf342",
+    "strategy_boundary": "Native Berkshire quality screen remains unchanged; every arm below is a post-screen research-scope diagnostic inside the traceable fork."
+  },
+  "sources": {
+    "original_100_manifest": {
+      "path": "config/upstream_berkshire_phase5_manifest.json",
+      "sha256": "80fba75bf722b61e88dcae355361a4d14db14e1cc7966073623d079408a2c267"
+    },
+    "historical_security_master": {
+      "path": ".cache/asv3_quant/historical_security_master.json",
+      "sha256": "21a8a2aec62a756d60980b486cd4778174711bfbbe5e5bea2c0aefc06f93c5d5"
+    },
+    "pit_industry_snapshots": {
+      "path": ".cache/asv3_quant/pit_industry_snapshots.json",
+      "sha256": "095ff651acfc9917e4606fa565df5da49e90ae7f1e4c06569896641b0d3f25c7"
+    },
+    "market_database": ".cache/asv3_quant/strategy_history.sqlite",
+    "pit_database": ".cache/asv3_quant/council_historical_full_alpha_replay/tushare-pit-full.sqlite",
+    "source_role": "Audited neutral raw/PIT records only; directory names do not authorize any ASV3 score, candidate, gate, action or runtime."
+  },
+  "schedule": {
+    "first_date": "20200102",
+    "last_date": "20260303",
+    "anchor_date": "20220110",
+    "interval_sessions": 10,
+    "expected_date_count": 150,
+    "split_seed": "berkshire_candidate_validation_150_v1_20260902",
+    "split_method": "Within each calendar year, sort previously unobserved dates by SHA256(split_seed|year|date), then apply the frozen year quotas. The original observed 20 dates are never reassigned.",
+    "year_quotas_candidate_agent_lockbox": {
+      "2020": [15, 4, 6],
+      "2021": [15, 4, 5],
+      "2022": [12, 3, 4],
+      "2023": [12, 3, 4],
+      "2024": [12, 3, 5],
+      "2025": [12, 3, 5],
+      "2026": [2, 0, 1]
+    },
+    "dates": [
+      "20200102", "20200116", "20200207", "20200221", "20200306",
+      "20200320", "20200403", "20200420", "20200507", "20200521",
+      "20200604", "20200618", "20200706", "20200720", "20200803",
+      "20200817", "20200831", "20200914", "20200928", "20201020",
+      "20201103", "20201117", "20201201", "20201215", "20201229",
+      "20210113", "20210127", "20210210", "20210303", "20210317",
+      "20210331", "20210415", "20210429", "20210518", "20210601",
+      "20210616", "20210630", "20210714", "20210728", "20210811",
+      "20210825", "20210908", "20210924", "20211015", "20211029",
+      "20211112", "20211126", "20211210", "20211224", "20220110",
+      "20220124", "20220214", "20220228", "20220314", "20220328",
+      "20220413", "20220427", "20220516", "20220530", "20220614",
+      "20220628", "20220712", "20220726", "20220809", "20220823",
+      "20220906", "20220921", "20221012", "20221026", "20221109",
+      "20221123", "20221207", "20221221", "20230105", "20230119",
+      "20230209", "20230223", "20230309", "20230323", "20230407",
+      "20230421", "20230510", "20230524", "20230607", "20230621",
+      "20230707", "20230721", "20230804", "20230818", "20230901",
+      "20230915", "20231009", "20231023", "20231106", "20231120",
+      "20231204", "20231218", "20240102", "20240116", "20240130",
+      "20240221", "20240306", "20240320", "20240403", "20240419",
+      "20240508", "20240522", "20240605", "20240620", "20240704",
+      "20240718", "20240801", "20240815", "20240829", "20240912",
+      "20240930", "20241021", "20241104", "20241118", "20241202",
+      "20241216", "20241230", "20250114", "20250205", "20250219",
+      "20250305", "20250319", "20250402", "20250417", "20250506",
+      "20250520", "20250604", "20250618", "20250702", "20250716",
+      "20250730", "20250813", "20250827", "20250910", "20250924",
+      "20251016", "20251030", "20251113", "20251127", "20251211",
+      "20251225", "20260112", "20260126", "20260209", "20260303"
+    ],
+    "groups": {
+      "observed_development": [
+        "20220110", "20220328", "20220614", "20220823", "20221109",
+        "20230209", "20230421", "20230707", "20230915", "20231204",
+        "20240306", "20240522", "20240801", "20241021", "20241230",
+        "20250402", "20250618", "20250827", "20251113", "20260209"
+      ],
+      "deterministic_candidate_validation": [
+        "20200116", "20200306", "20200320", "20200403", "20200521",
+        "20200604", "20200720", "20200803", "20200817", "20200831",
+        "20200914", "20201020", "20201117", "20201201", "20201215",
+        "20210317", "20210331", "20210415", "20210429", "20210518",
+        "20210601", "20210616", "20210630", "20210924", "20211015",
+        "20211029", "20211112", "20211126", "20211210", "20211224",
+        "20220124", "20220314", "20220413", "20220427", "20220516",
+        "20220530", "20220712", "20220906", "20220921", "20221012",
+        "20221026", "20221123", "20230223", "20230323", "20230524",
+        "20230607", "20230621", "20230804", "20230818", "20230901",
+        "20231009", "20231023", "20231120", "20231218", "20240102",
+        "20240221", "20240320", "20240403", "20240508", "20240620",
+        "20240704", "20240718", "20240815", "20240829", "20241104",
+        "20241118", "20250219", "20250305", "20250506", "20250520",
+        "20250604", "20250702", "20250730", "20250813", "20250924",
+        "20251127", "20251211", "20251225", "20260112", "20260126"
+      ],
+      "agent_ablation_reserved": [
+        "20200507", "20200928", "20201103", "20201229", "20210127",
+        "20210210", "20210303", "20210728", "20220214", "20220726",
+        "20221221", "20230407", "20230510", "20231106", "20240930",
+        "20241202", "20241216", "20250205", "20250417", "20251030"
+      ],
+      "final_lockbox": [
+        "20200102", "20200207", "20200221", "20200420", "20200618",
+        "20200706", "20210113", "20210714", "20210811", "20210825",
+        "20210908", "20220228", "20220628", "20220809", "20221207",
+        "20230105", "20230119", "20230309", "20230721", "20240116",
+        "20240130", "20240419", "20240605", "20240912", "20250114",
+        "20250319", "20250716", "20250910", "20251016", "20260303"
+      ]
+    }
+  },
+  "candidate_arms": [
+    {
+      "arm_id": "N0_NATIVE_ELIGIBLE",
+      "role": "Unchanged native Berkshire quality-screen control",
+      "implementation_status": "implemented"
+    },
+    {
+      "arm_id": "P2_PIT_MARKET_RELATIVE_ONLY",
+      "role": "One point-in-time market-relative representative per official industry",
+      "implementation_status": "implemented"
+    },
+    {
+      "arm_id": "P3_PIT_DEFENSIVE_ONLY",
+      "role": "Primary candidate mechanism: one point-in-time defensive representative per official industry",
+      "implementation_status": "implemented"
+    },
+    {
+      "arm_id": "P5_PIT_REGIME_SWITCH_D_OR_M",
+      "role": "Frozen challenger: RISK_OFF uses P3, RISK_ON uses P2, NEUTRAL uses their union, UNKNOWN pauses the date",
+      "implementation_status": "must_be_implemented_and_hashed_before_selection_freeze"
+    },
+    {
+      "arm_id": "R3_MATCHED_UNIVERSE_MAINLINE_RELATIVE_QUALITY",
+      "role": "Capacity-stability control using the same PIT main-board benchmark universe",
+      "implementation_status": "implemented"
+    },
+    {
+      "arm_id": "C0_PIT_D_INDUSTRY_MATCHED_NULL",
+      "role": "Stable-hash null: within each P3 industry select one N0 member without using outcomes, matching P3 industries and capacity",
+      "implementation_status": "must_be_implemented_and_hashed_before_selection_freeze"
+    }
+  ],
+  "measurement": {
+    "signal": "T_CLOSE_FROZEN",
+    "entry": "T_PLUS_1_OPEN",
+    "exit": "T_PLUS_H_PLUS_1_OPEN",
+    "horizons_sessions": [30, 60, 90, 120],
+    "primary_horizon_sessions": 60,
+    "maximum_entry_delay_sessions": 5,
+    "maximum_exit_delay_sessions": 5,
+    "benchmark": "000300.SH_PRICE_INDEX_OPEN_TO_OPEN",
+    "stock_price_basis": "QFQ_OPEN_TOTAL_RETURN_PROXY",
+    "costs": "NOT_APPLIED_CANDIDATE_EVENT_STUDY"
+  },
+  "statistics": {
+    "primary_group": "deterministic_candidate_validation",
+    "primary_contrast": "P3_PIT_DEFENSIVE_ONLY_MINUS_N0_NATIVE_ELIGIBLE_AT_60_SESSIONS",
+    "secondary_contrasts_are_descriptive": true,
+    "date_weighting": "equal",
+    "moving_block_lengths_dates": {"30": 3, "60": 6, "90": 9, "120": 12},
+    "hac_lags_dates": {"30": 2, "60": 5, "90": 8, "120": 11},
+    "bootstrap_repetitions": 5000,
+    "bootstrap_seed": 20260902,
+    "robustness": [
+      "date_median", "date_10pct_trimmed_mean", "positive_date_count",
+      "leave_one_date_out", "year_breakdown", "market_regime_breakdown",
+      "largest_date_and_stock_contribution", "industry_concentration"
+    ],
+    "no_optional_stopping": true,
+    "no_new_arm_after_outcomes": true
+  },
+  "readiness": {
+    "minimum_candidate_validation_ready_fraction": "0.95",
+    "minimum_industry_member_coverage": "0.95",
+    "minimum_signal_bar_member_coverage": "0.95",
+    "strict_per_date_berkshire_input_export_required": true,
+    "missing_dates_are_reported_not_replaced": true,
+    "future_or_current_data_backfill_allowed": false
+  },
+  "output": "docs/evaluation/2026-09-02-berkshire-candidate-validation-150/preflight.json",
+  "safety": {
+    "preflight_only": true,
+    "outcome_values_read": false,
+    "candidate_selections_generated": false,
+    "model_allowed": false,
+    "agent_allowed": false,
+    "network_allowed": false,
+    "asv3_strategy_runtime_allowed": false,
+    "automatic_retry_allowed": false,
+    "fallback_allowed": false,
+    "formal_purchase_enabled": false
+  }
+}
