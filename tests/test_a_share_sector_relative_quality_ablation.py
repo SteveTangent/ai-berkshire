@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import a_share_quality_plus_ablation as quality_plus
 import a_share_sector_evidence_scope as scope_tool
+import a_share_sector_leadership as leadership
 import a_share_sector_relative_quality_ablation as S
 from a_share_top10_research import ContractError, digest
 
@@ -74,6 +75,26 @@ def fixture():
         ],
     }
     scopes["output_sha256"] = digest(scopes)
+    pit = {
+        "schema_version": leadership.OUTPUT_SCHEMA,
+        "freeze_date": "20240102",
+        "financial_evidence_sha256": digest(evidence),
+        "classification": {
+            "scheme": "OFFICIAL_CSRC_LISTED_COMPANY_MAJOR_CLASS_PIT",
+            "level": "MAJOR_CLASS_2_DIGIT",
+            "snapshot_available_from": "20231201",
+            "published_at": "20231201",
+            "source_hash": "a" * 64,
+            "point_in_time": True,
+        },
+        "sector_price_method": "MEDIAN_MEMBER_PROXY",
+        "coverage": {"industry_coverage": 1.0},
+        "companies": companies,
+        "sectors": scopes["sectors"],
+        "returns_loaded": False,
+        "model_calls_made": 0,
+    }
+    pit["output_sha256"] = digest(pit)
     prior = {
         "schema_version": quality_plus.OUTPUT_SCHEMA,
         "financial_evidence_sha256": digest(evidence),
@@ -89,7 +110,7 @@ def fixture():
         ],
     }
     prior["output_sha256"] = digest(prior)
-    return evidence, scopes, prior
+    return evidence, scopes, pit, prior
 
 
 def test_policy_freezes_two_development_only_non_agent_arms():
@@ -145,9 +166,9 @@ def test_relative_quality_selects_one_per_industry_and_two_only_for_large_pool()
 
 
 def test_integration_preserves_references_and_isolates_the_mainline_gate():
-    evidence, scopes, prior = fixture()
+    evidence, scopes, pit, prior = fixture()
     result = S.build_sector_relative_quality_ablation(
-        evidence, scopes, prior, policy()
+        evidence, scopes, pit, prior, policy()
     )
     arms = {arm["arm_id"]: arm for arm in result["arms"]}
     assert tuple(arms) == S.ARM_ORDER
@@ -161,23 +182,36 @@ def test_integration_preserves_references_and_isolates_the_mainline_gate():
 
 
 def test_hash_drift_and_incomplete_industry_coverage_are_blocked():
-    evidence, scopes, prior = fixture()
+    evidence, scopes, pit, prior = fixture()
     drifted = deepcopy(prior)
     drifted["arms"][0]["research_symbols"].append("X")
     with pytest.raises(ContractError, match="SECTOR_RELATIVE_PRIOR_HASH_MISMATCH"):
-        S.build_sector_relative_quality_ablation(evidence, scopes, drifted, policy())
+        S.build_sector_relative_quality_ablation(
+            evidence, scopes, pit, drifted, policy()
+        )
 
-    incomplete = deepcopy(scopes)
+    incomplete = deepcopy(pit)
     incomplete.pop("output_sha256")
     incomplete["sectors"] = incomplete["sectors"][:1]
+    incomplete["companies"] = incomplete["companies"][:2]
+    incomplete["coverage"]["industry_coverage"] = 2 / 3
     incomplete["output_sha256"] = digest(incomplete)
-    prior_for_incomplete = deepcopy(prior)
-    prior_for_incomplete.pop("output_sha256")
-    prior_for_incomplete["evidence_scopes_sha256"] = incomplete["output_sha256"]
-    prior_for_incomplete["output_sha256"] = digest(prior_for_incomplete)
     with pytest.raises(
-        ContractError, match="SECTOR_RELATIVE_INDUSTRY_COVERAGE_INCOMPLETE"
+        ContractError, match="SECTOR_RELATIVE_PIT_SECTOR_IDENTITY_INVALID"
     ):
         S.build_sector_relative_quality_ablation(
-            evidence, incomplete, prior_for_incomplete, policy()
+            evidence, scopes, incomplete, prior, policy()
+        )
+
+
+def test_non_point_in_time_sector_map_is_rejected():
+    evidence, scopes, pit, prior = fixture()
+    pit.pop("output_sha256")
+    pit["classification"]["point_in_time"] = False
+    pit["output_sha256"] = digest(pit)
+    with pytest.raises(
+        ContractError, match="SECTOR_RELATIVE_PIT_SECTOR_IDENTITY_INVALID"
+    ):
+        S.build_sector_relative_quality_ablation(
+            evidence, scopes, pit, prior, policy()
         )

@@ -14,6 +14,14 @@
     "R1_SECTOR_RELATIVE_QUALITY",
     "R2_MAINLINE_SECTOR_RELATIVE_QUALITY"
   ],
+  "sector_evidence": {
+    "industry_scheme": "OFFICIAL_CSRC_LISTED_COMPANY_MAJOR_CLASS_PIT",
+    "industry_level": "MAJOR_CLASS_2_DIGIT",
+    "sector_price_method": "MEDIAN_MEMBER_PROXY",
+    "universe": "HISTORICAL_SH_SZ_MAIN_BOARD_MEMBERS_IN_OFFICIAL_SNAPSHOT",
+    "point_in_time_required": true,
+    "minimum_native_candidate_industry_coverage": "1.00"
+  },
   "sector_relative_quality": {
     "primary_representatives_per_industry": 1,
     "second_representative_minimum_native_industry_size": 10,

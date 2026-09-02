@@ -1,8 +1,8 @@
 """Sector-relative and mainline-sector post-native Berkshire ablation.
 
-This development-only module consumes a frozen Quality-Plus result and the
-same PIT financial/sector evidence. It never reads outcomes, calls a model,
-ranks a Top10, or emits a trade action.
+This development-only module consumes a frozen Quality-Plus result plus a
+separate, explicitly point-in-time sector map. It never reads outcomes, calls
+a model, ranks a Top10, or emits a trade action.
 """
 # pyright: reportMissingImports=false
 from __future__ import annotations
@@ -46,12 +46,27 @@ def validate_policy(value: Any) -> dict[str, Any]:
         == {
             "schema_version", "policy_id", "authorized_at", "authorization",
             "posture", "reference_arm_order", "new_arm_order",
-            "sector_relative_quality", "mainline_sector",
+            "sector_evidence", "sector_relative_quality", "mainline_sector",
             "return_based_tuning_allowed", "model_allowed", "agent_allowed",
             "automatic_retry_allowed", "fallback_allowed",
             "formal_purchase_enabled",
         },
         "SECTOR_RELATIVE_POLICY_FIELDS_DRIFTED",
+    )
+    sector_evidence = _mapping(
+        policy["sector_evidence"], "SECTOR_RELATIVE_EVIDENCE_RULES_REQUIRED"
+    )
+    require(
+        sector_evidence
+        == {
+            "industry_scheme": "OFFICIAL_CSRC_LISTED_COMPANY_MAJOR_CLASS_PIT",
+            "industry_level": "MAJOR_CLASS_2_DIGIT",
+            "sector_price_method": "MEDIAN_MEMBER_PROXY",
+            "universe": "HISTORICAL_SH_SZ_MAIN_BOARD_MEMBERS_IN_OFFICIAL_SNAPSHOT",
+            "point_in_time_required": True,
+            "minimum_native_candidate_industry_coverage": "1.00",
+        },
+        "SECTOR_RELATIVE_EVIDENCE_RULES_DRIFTED",
     )
     require(
         policy["schema_version"] == POLICY_SCHEMA
@@ -231,6 +246,7 @@ def _capacity_status(
 def build_sector_relative_quality_ablation(
     financial_evidence: Mapping[str, Any],
     evidence_scopes: Mapping[str, Any],
+    pit_sector_evidence: Mapping[str, Any],
     prior_quality_plus: Mapping[str, Any],
     policy: Mapping[str, Any],
 ) -> dict[str, Any]:
@@ -244,6 +260,49 @@ def build_sector_relative_quality_ablation(
         and evidence_scopes.get("model_calls_made") == 0
         and evidence_scopes.get("agent_calls_made") == 0,
         "SECTOR_RELATIVE_SCOPES_IDENTITY_INVALID",
+    )
+    pit_body = deepcopy(dict(pit_sector_evidence))
+    pit_hash = pit_body.pop("output_sha256", None)
+    require(pit_hash == digest(pit_body), "SECTOR_RELATIVE_PIT_SECTOR_HASH_MISMATCH")
+    classification = _mapping(
+        pit_sector_evidence.get("classification"),
+        "SECTOR_RELATIVE_PIT_CLASSIFICATION_REQUIRED",
+    )
+    coverage = _mapping(
+        pit_sector_evidence.get("coverage"), "SECTOR_RELATIVE_PIT_COVERAGE_REQUIRED"
+    )
+    evidence_rules = _mapping(
+        rules["sector_evidence"], "SECTOR_RELATIVE_EVIDENCE_RULES_REQUIRED"
+    )
+    freeze_date = str(evidence_scopes.get("freeze_date") or "")
+    available_from = str(classification.get("snapshot_available_from") or "").replace(
+        "-", ""
+    )[:8]
+    published_at = str(classification.get("published_at") or "").replace("-", "")[:8]
+    require(
+        pit_sector_evidence.get("schema_version") == leadership.OUTPUT_SCHEMA
+        and pit_sector_evidence.get("freeze_date")
+        == evidence_scopes.get("freeze_date")
+        and pit_sector_evidence.get("financial_evidence_sha256")
+        == digest(financial_evidence)
+        and pit_sector_evidence.get("returns_loaded") is False
+        and pit_sector_evidence.get("model_calls_made") == 0
+        and pit_sector_evidence.get("agent_calls_made", 0) == 0
+        and classification.get("point_in_time") is True
+        and len(freeze_date) == len(available_from) == len(published_at) == 8
+        and freeze_date.isdigit()
+        and available_from.isdigit()
+        and published_at.isdigit()
+        and available_from <= freeze_date
+        and published_at <= freeze_date
+        and len(str(classification.get("source_hash") or "")) == 64
+        and classification.get("scheme") == evidence_rules["industry_scheme"]
+        and classification.get("level") == evidence_rules["industry_level"]
+        and pit_sector_evidence.get("sector_price_method")
+        == evidence_rules["sector_price_method"]
+        and float(coverage.get("industry_coverage") or 0)
+        >= float(evidence_rules["minimum_native_candidate_industry_coverage"]),
+        "SECTOR_RELATIVE_PIT_SECTOR_IDENTITY_INVALID",
     )
     prior_body = deepcopy(dict(prior_quality_plus))
     prior_hash = prior_body.pop("output_sha256", None)
@@ -278,7 +337,7 @@ def build_sector_relative_quality_ablation(
     )
     require(n0 is not None, "SECTOR_RELATIVE_N0_REQUIRED")
     n0 = cast(Mapping[str, Any], n0)
-    companies_raw = n0.get("companies")
+    companies_raw = pit_sector_evidence.get("companies")
     require(isinstance(companies_raw, list), "SECTOR_RELATIVE_COMPANIES_REQUIRED")
     companies = {
         str(row.get("symbol")): cast(Mapping[str, Any], row)
@@ -298,7 +357,7 @@ def build_sector_relative_quality_ablation(
         native == prior_native == set(companies) == set(financial_records),
         "SECTOR_RELATIVE_NATIVE_UNIVERSE_DRIFT",
     )
-    sectors_raw = evidence_scopes.get("sectors")
+    sectors_raw = pit_sector_evidence.get("sectors")
     require(isinstance(sectors_raw, list), "SECTOR_RELATIVE_SECTORS_REQUIRED")
     sectors = [
         cast(Mapping[str, Any], row)
@@ -372,6 +431,7 @@ def build_sector_relative_quality_ablation(
         "policy_sha256": digest(rules),
         "financial_evidence_sha256": digest(financial_evidence),
         "evidence_scopes_sha256": scopes_hash,
+        "pit_sector_evidence_sha256": pit_hash,
         "prior_quality_plus_output_sha256": prior_hash,
         "industry_native_candidate_counts": dict(sorted(industry_counts.items())),
         "mainline_sector_codes": sorted(mainline_codes),
@@ -391,6 +451,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--financial-evidence", required=True, type=Path)
     parser.add_argument("--evidence-scopes", required=True, type=Path)
+    parser.add_argument("--pit-sector-evidence", required=True, type=Path)
     parser.add_argument("--prior-quality-plus", required=True, type=Path)
     parser.add_argument("--policy", type=Path, default=Path(POLICY_PATH))
     parser.add_argument("--output", required=True, type=Path)
@@ -400,6 +461,7 @@ def main() -> int:
         result = build_sector_relative_quality_ablation(
             json.loads(args.financial_evidence.read_text(encoding="utf-8")),
             json.loads(args.evidence_scopes.read_text(encoding="utf-8")),
+            json.loads(args.pit_sector_evidence.read_text(encoding="utf-8")),
             json.loads(args.prior_quality_plus.read_text(encoding="utf-8")),
             json.loads(args.policy.read_text(encoding="utf-8")),
         )
