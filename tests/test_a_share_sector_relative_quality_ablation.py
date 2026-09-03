@@ -118,6 +118,7 @@ def test_policy_freezes_two_development_only_non_agent_arms():
     assert tuple(rules["new_arm_order"]) == S.NEW_ARMS
     assert rules["mainline_sector"]["minimum_signals_required"] == 2
     assert rules["mainline_sector"]["positive_absolute_return_required"] is False
+    assert rules["sector_evidence"]["minimum_native_candidate_industry_coverage"] == "0.90"
     assert rules["model_allowed"] is rules["agent_allowed"] is False
 
 
@@ -165,6 +166,37 @@ def test_relative_quality_selects_one_per_industry_and_two_only_for_large_pool()
     ]
 
 
+def test_missing_structural_history_is_deferred_without_changing_native_capacity():
+    rules = S.validate_policy(policy())
+    symbols = [f"A{index:02d}" for index in range(10)] + ["GAP"]
+    companies = {
+        symbol: {"symbol": symbol, "industry_code": "I"}
+        for symbol in symbols
+    }
+    records = {
+        symbol: financial_record(symbol, strong=2, roe=10 + index)
+        for index, symbol in enumerate(symbols[:-1])
+    }
+    records["GAP"] = {
+        "symbol": "GAP",
+        "strong_pillar_count": 0,
+        "metrics": {"required_annual_period_at_freeze": "2023-12-31"},
+        "reason_codes": ["INSUFFICIENT_CONSECUTIVE_ANNUAL_FACTS"],
+    }
+
+    members, _reasons, counts = S._quality_members(
+        native=set(symbols),
+        companies=companies,
+        financial_records=records,
+        allowed_sectors={"I"},
+        policy=rules,
+    )
+
+    assert counts == {"I": 11}
+    assert len(members) == 2
+    assert "GAP" not in members
+
+
 def test_integration_preserves_references_and_isolates_the_mainline_gate():
     evidence, scopes, pit, prior = fixture()
     result = S.build_sector_relative_quality_ablation(
@@ -179,6 +211,25 @@ def test_integration_preserves_references_and_isolates_the_mainline_gate():
     assert result["model_calls_made"] == result["agent_calls_made"] == 0
     assert arms[S.MAINLINE_RELATIVE_QUALITY_ARM]["rank"] is None
     assert arms[S.MAINLINE_RELATIVE_QUALITY_ARM]["predicted_return"] is None
+
+
+def test_explicit_unknown_industry_at_coverage_gate_is_not_imputed_or_ranked():
+    evidence, scopes, pit, prior = fixture()
+    pit.pop("output_sha256")
+    pit["companies"] = deepcopy(pit["companies"])
+    pit["companies"][2]["industry_code"] = None
+    pit["companies"][2]["industry_name"] = None
+    pit["coverage"]["industry_coverage"] = 0.90
+    pit["output_sha256"] = digest(pit)
+
+    result = S.build_sector_relative_quality_ablation(
+        evidence, scopes, pit, prior, policy()
+    )
+    arms = {arm["arm_id"]: arm for arm in result["arms"]}
+
+    assert arms["N0_NATIVE_ELIGIBLE"]["research_symbols"] == ["A", "B", "C"]
+    assert arms[S.RELATIVE_QUALITY_ARM]["research_symbols"] == ["A"]
+    assert arms[S.MAINLINE_RELATIVE_QUALITY_ARM]["research_symbols"] == ["A"]
 
 
 def test_hash_drift_and_incomplete_industry_coverage_are_blocked():

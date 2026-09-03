@@ -64,7 +64,7 @@ def validate_policy(value: Any) -> dict[str, Any]:
             "sector_price_method": "MEDIAN_MEMBER_PROXY",
             "universe": "HISTORICAL_SH_SZ_MAIN_BOARD_MEMBERS_IN_OFFICIAL_SNAPSHOT",
             "point_in_time_required": True,
-            "minimum_native_candidate_industry_coverage": "1.00",
+            "minimum_native_candidate_industry_coverage": "0.90",
         },
         "SECTOR_RELATIVE_EVIDENCE_RULES_DRIFTED",
     )
@@ -195,21 +195,32 @@ def _quality_members(
     )
     second_minimum = int(rules["second_representative_minimum_native_industry_size"])
     by_sector: dict[str, list[str]] = {}
+    counts: dict[str, int] = {}
     for symbol in sorted(native):
         company = companies[symbol]
         code = str(company.get("industry_code") or "")
         if code and code in allowed_sectors:
+            counts[code] = counts.get(code, 0) + 1
+            metrics = financial_records[symbol].get("metrics")
+            if not isinstance(metrics, Mapping) or any(
+                metrics.get(metric) is None
+                for metric in (
+                    "recent_median_roe_pct",
+                    "positive_fcf_ratio",
+                    "earnings_variability",
+                )
+            ):
+                continue
             by_sector.setdefault(code, []).append(symbol)
     selected: set[str] = set()
     reasons: dict[str, list[str]] = {}
-    counts = {code: len(symbols) for code, symbols in by_sector.items()}
     for code, symbols in sorted(by_sector.items()):
         ordered = sorted(
             symbols, key=lambda symbol: leadership._financial_key(financial_records[symbol])
         )
         selected.add(ordered[0])
         reasons[ordered[0]] = ["INDUSTRY_RELATIVE_FINANCIAL_LEADER"]
-        if len(ordered) >= second_minimum:
+        if counts[code] >= second_minimum and len(ordered) >= 2:
             selected.add(ordered[1])
             reasons[ordered[1]] = [
                 "INDUSTRY_RELATIVE_FINANCIAL_CHALLENGER_NATIVE_POOL_GE_10"
@@ -365,13 +376,13 @@ def build_sector_relative_quality_ablation(
         if isinstance(row, Mapping)
     ]
     all_sector_codes = {str(row.get("industry_code") or "") for row in sectors}
+    company_sector_codes = {
+        code
+        for company in companies.values()
+        if (code := str(company.get("industry_code") or ""))
+    }
     require(
-        "" not in all_sector_codes
-        and {
-            str(company.get("industry_code") or "")
-            for company in companies.values()
-        }
-        <= all_sector_codes,
+        "" not in all_sector_codes and company_sector_codes <= all_sector_codes,
         "SECTOR_RELATIVE_INDUSTRY_COVERAGE_INCOMPLETE",
     )
     mainline_codes, mainline_audit = _mainline_sectors(sectors, rules)

@@ -1,8 +1,11 @@
 # pyright: reportMissingImports=false
 from copy import deepcopy
+from datetime import date, timedelta
 import json
 from pathlib import Path
+import sqlite3
 import sys
+import tempfile
 
 import pytest
 
@@ -103,6 +106,82 @@ def test_c0_matches_p3_industries_and_is_stable_without_outcomes():
     by_symbol = {row["symbol"]: row["industry_code"] for row in sector["companies"]}
     assert {by_symbol[symbol] for symbol in selected} == {"10", "20"}
     assert not any("return" in key.lower() for key in first if key != "returns_loaded")
+
+
+def test_unclassified_native_stays_in_n0_without_entering_industry_arms():
+    smd, sector = _fixture()
+    sector.pop("output_sha256")
+    sector["companies"][-1]["industry_code"] = None
+    sector["output_sha256"] = digest(sector)
+    smd.pop("output_sha256")
+    smd["pit_sector_evidence_sha256"] = sector["output_sha256"]
+    p2 = next(arm for arm in smd["arms"] if arm["arm_id"] == S.PIT_M_ARM)
+    p2["research_symbols"] = ["B"]
+    p2["research_count"] = 1
+    smd["output_sha256"] = digest(smd)
+
+    result = V.build_candidate_validation(smd, sector, _policy())
+    arms = {row["arm_id"]: row for row in result["arms"]}
+
+    assert "D" in arms[S.NATIVE_ARM]["research_symbols"]
+    assert "D" not in arms[V.P5_ARM]["research_symbols"]
+    assert "D" not in arms[V.C0_ARM]["research_symbols"]
+    assert result["c0_target_industries"] == ["10", "20"]
+
+
+def test_context_preserves_missing_industry_and_price_as_explicit_gaps():
+    current = date(2024, 1, 2)
+    sessions = []
+    while len(sessions) < 321:
+        if current.weekday() < 5:
+            sessions.append(current.strftime("%Y%m%d"))
+        current -= timedelta(days=1)
+    sessions.reverse()
+
+    with tempfile.TemporaryDirectory() as temporary:
+        database = Path(temporary) / "market.sqlite"
+        connection = sqlite3.connect(database)
+        connection.execute(
+            "create table benchmark_bars (trade_date text primary key, close real)"
+        )
+        connection.execute(
+            "create table strategy_bars (ts_code text, trade_date text, close real, "
+            "adjustment text, primary key (ts_code, trade_date))"
+        )
+        connection.executemany(
+            "insert into benchmark_bars values (?, ?)",
+            [(day, 100 + index) for index, day in enumerate(sessions)],
+        )
+        connection.executemany(
+            "insert into strategy_bars values (?, ?, ?, ?)",
+            [
+                ("600001.SH", day, 10 + index / 100, "qfq")
+                for index, day in enumerate(sessions)
+            ],
+        )
+        connection.commit()
+        connection.close()
+
+        context = V.build_pit_sector_context(
+            database,
+            sessions[-1],
+            {
+                "available_from": "20231201",
+                "published_at": "20231201",
+                "source_sha256": "a" * 64,
+                "records": [
+                    {
+                        "ts_code": "600001.SH",
+                        "industry_code": "10",
+                        "industry_name": "Industry 10",
+                    }
+                ],
+            },
+            {"600001.SH", "600002.SH"},
+        )
+
+    assert set(context["industry_by_symbol"]) == {"600001.SH"}
+    assert set(context["universe_bars"]) == {"600001.SH"}
 
 
 def test_source_hash_drift_is_rejected():

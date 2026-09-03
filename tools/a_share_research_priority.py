@@ -387,8 +387,18 @@ def _company_record(
     else:
         growth = "WEAK"
     interest = checks["interest_coverage"]
+    interest_status = interest.get("status")
+    interest_value = interest.get("value")
     dilution = _number(checks["five_year_adjusted_share_dilution"].get("value"), f"{symbol}.dilution")
-    interest_strong = interest.get("status") == "N/A" or _number(interest.get("value"), f"{symbol}.interest_coverage") >= _number(rules["safety"]["strong_interest_coverage"], "strong interest coverage")
+    interest_strong = (
+        interest_status == "N/A"
+        or (interest_status == "PASS" and interest_value is None)
+        or _number(interest_value, f"{symbol}.interest_coverage")
+        >= _number(
+            rules["safety"]["strong_interest_coverage"],
+            "strong interest coverage",
+        )
+    )
     safety = "STRONG" if interest_strong and dilution <= _number(rules["safety"]["strong_max_adjusted_dilution_pct"], "strong dilution") else "ADEQUATE"
     profit_prior_ratio = _ratio(profits[-1], profits[-2])
     revenue_prior_ratio = _ratio(revenues[-1], revenues[-2])

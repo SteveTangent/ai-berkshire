@@ -126,10 +126,6 @@ def build_pit_sector_context(
         for row in cast(list[Mapping[str, Any]], raw_records)
         if _is_main_board(str(row.get("ts_code") or ""))
     }
-    require(
-        native_symbols <= set(industry),
-        f"CANDIDATE_CONTEXT_NATIVE_INDUSTRY_INCOMPLETE:{freeze_date}",
-    )
     connection = sqlite3.connect(f"file:{database.resolve()}?mode=ro", uri=True)
     connection.row_factory = sqlite3.Row
     try:
@@ -167,10 +163,6 @@ def build_pit_sector_context(
                 universe_bars.setdefault(str(row["ts_code"]), []).append(
                     {"trade_date": str(row["trade_date"]), "close": float(close)}
                 )
-        require(
-            native_symbols <= set(universe_bars),
-            f"CANDIDATE_CONTEXT_NATIVE_PRICE_INCOMPLETE:{freeze_date}",
-        )
     finally:
         connection.close()
     return {
@@ -289,11 +281,7 @@ def build_candidate_validation(
         str(row.get("symbol")): str(row.get("industry_code") or "")
         for row in cast(list[Mapping[str, Any]], raw_companies)
     }
-    require(
-        n0 <= set(industry_by_symbol)
-        and all(industry_by_symbol[symbol] for symbol in n0),
-        "CANDIDATE_NATIVE_INDUSTRY_INCOMPLETE",
-    )
+    require(n0 <= set(industry_by_symbol), "CANDIDATE_NATIVE_COMPANY_INCOMPLETE")
     target_industries = sorted({industry_by_symbol[symbol] for symbol in p3})
     null_seed = str(rules["matched_null"]["seed"])
     selected_by_industry: dict[str, dict[str, str]] = {}

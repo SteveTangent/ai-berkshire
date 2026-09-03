@@ -20,7 +20,7 @@
     "sector_price_method": "MEDIAN_MEMBER_PROXY",
     "universe": "HISTORICAL_SH_SZ_MAIN_BOARD_MEMBERS_IN_OFFICIAL_SNAPSHOT",
     "point_in_time_required": true,
-    "minimum_native_candidate_industry_coverage": "1.00"
+    "minimum_native_candidate_industry_coverage": "0.90"
   },
   "sector_relative_quality": {
     "primary_representatives_per_industry": 1,

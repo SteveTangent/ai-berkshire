@@ -123,6 +123,23 @@ class ResearchPriorityTests(unittest.TestCase):
             )
             self.assertEqual(record["strong_pillar_count"], 4)
 
+    def test_zero_interest_positive_ebit_is_valid_strong_safety_evidence(self):
+        payload = raw_input()
+        make_strong(payload, 0)
+        set_fact(payload, 0, "interest_expense_cny", 2024, 0)
+        set_fact(payload, 0, "ebit_cny", 2024, 100)
+        source = prepared(payload)
+        interest = source["results"][0]["checks"][2]
+
+        self.assertEqual((interest["status"], interest["value"]), ("PASS", None))
+        evidence = R.build_financial_evidence(
+            payload, source, financial_policy()
+        )
+        self.assertEqual(
+            evidence["records"][0]["pillar_states"]["financial_safety"],
+            "STRONG",
+        )
+
     def test_capacity_is_a_research_limit_not_a_weighted_score(self):
         payload = raw_input(45)
         for index in range(45):
