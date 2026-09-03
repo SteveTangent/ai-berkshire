@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 from typing import Any, Mapping, cast
@@ -16,6 +17,19 @@ import a_share_top10_research as R
 PROJECT = R.ROOT.parent.parent
 SCHEMA = "BerkshireTop10HistoryCoverageConfig.v1"
 RESULT_SCHEMA = "BerkshireTop10HistoryCoverageAudit.v1"
+ACTIVE_SCOPE_ARMS = frozenset(("L0_ALL_CURRENT_SMD", "P3_PIT_DEFENSIVE_ONLY"))
+
+
+def _compact_sha256(value: Any) -> str:
+    raw = json.dumps(
+        value,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+        default=str,
+    ).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
 
 
 def _project_path(relative: str, *, kind: str) -> Path:
@@ -32,7 +46,7 @@ def _load_config(path: Path) -> dict[str, Any]:
     R.require(value.get("schema") == SCHEMA and value.get("approved_by") == "user",
               "HISTORY_COVERAGE_CONFIG_NOT_APPROVED")
     R.require(value.get("expected_date_count") == 20
-              and value.get("active_scope_arm") == "L0_ALL_CURRENT_SMD"
+              and value.get("active_scope_arm") in ACTIVE_SCOPE_ARMS
               and value.get("operational_scope_minimum") == 11
               and value.get("operational_scope_maximum") == 64
               and value.get("specialist_batch_maximum") == 12
@@ -61,7 +75,7 @@ def _scope_periods(config: Mapping[str, Any]) -> tuple[dict[str, dict[str, Any]]
         if path.name == "completion-scopes-v2.json.gz":
             saved = value.get("output_sha256")
             unsigned = {key: item for key, item in value.items() if key != "output_sha256"}
-            R.require(saved == B.smoke.canonical_sha256(unsigned, ensure_ascii=False),
+            R.require(saved == _compact_sha256(unsigned),
                       "HISTORY_COVERAGE_COMPLETION_HASH")
         summary = value.get("summary", {})
         R.require(summary.get("returns_loaded") is False
@@ -103,6 +117,31 @@ def _price_gaps(company: Mapping[str, Any]) -> list[str]:
     return gaps
 
 
+def _financial_symbols(day: str, source: Mapping[str, Any]) -> set[str]:
+    embedded = source.get("financial_evidence")
+    if embedded is None:
+        financial, _ = B._financial_records(day)
+        return set(financial)
+    R.require(isinstance(embedded, Mapping), "HISTORY_COVERAGE_FINANCIAL_SLICE_INVALID")
+    body = dict(embedded)
+    supplied = body.pop("output_sha256", None)
+    records = embedded.get("records")
+    R.require(
+        supplied == R.digest(body)
+        and embedded.get("schema_version") == "BerkshireP3AgentFinancialSlice.v1"
+        and isinstance(records, list)
+        and embedded.get("returns_loaded") is False
+        and embedded.get("model_calls_made") == 0
+        and embedded.get("agent_calls_made") == 0,
+        "HISTORY_COVERAGE_FINANCIAL_SLICE_IDENTITY_INVALID",
+    )
+    symbols = {
+        str(row.get("symbol")) for row in records if isinstance(row, Mapping)
+    }
+    R.require(len(symbols) == len(records), "HISTORY_COVERAGE_FINANCIAL_SLICE_DUPLICATE")
+    return symbols
+
+
 def audit(config_path: Path) -> dict[str, Any]:
     config = _load_config(config_path)
     periods, source_bindings = _scope_periods(config)
@@ -132,8 +171,8 @@ def audit(config_path: Path) -> dict[str, Any]:
                   <= config["operational_scope_maximum"],
                   "HISTORY_COVERAGE_SCOPE_CAPACITY")
         companies = {str(row["symbol"]): row for row in active["companies"]}
-        financial, release_period = B._financial_records(day)
-        R.require(set(symbols) <= set(companies) and set(symbols) <= set(financial),
+        financial_symbols = _financial_symbols(day, source)
+        R.require(set(symbols) <= set(companies) and set(symbols) <= financial_symbols,
                   "HISTORY_COVERAGE_COMPANY_EVIDENCE")
         sectors = {str(row["industry_code"]) for row in scopes["sectors"]}
         missing_sector = [symbol for symbol in symbols
@@ -147,7 +186,7 @@ def audit(config_path: Path) -> dict[str, Any]:
         total_specialist_calls += specialist_calls
         rows.append({
             "date": day,
-            "freeze_at": release_period["freeze_at"],
+            "freeze_at": source.get("freeze_at") or scopes.get("freeze_at"),
             "active_scope_count": len(symbols),
             "scope_status": active["research_scope_status"],
             "operational_capacity_review": len(symbols) > 60,

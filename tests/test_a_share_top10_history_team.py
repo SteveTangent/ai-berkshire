@@ -32,3 +32,10 @@ def test_v3_uses_current_contract_without_reusing_different_universes():
     assert config["specialist_batch_maximum"] == 32
     requested, pending, reused = Team._batch(config, 1)
     assert pending == requested and reused == []
+
+
+def test_history_team_allows_versioned_p3_scope_without_changing_smd_configs():
+    assert Team.ACTIVE_SCOPE_ARMS == {
+        "L0_ALL_CURRENT_SMD",
+        "P3_PIT_DEFENSIVE_ONLY",
+    }

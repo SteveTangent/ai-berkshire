@@ -26,6 +26,7 @@ from a_share_research_data import load_credentials
 
 CONFIG_SCHEMAS = frozenset(("BerkshireTop10HistoryTeamConfig.v1",
                             "BerkshireTop10HistoryTeamConfig.v3"))
+ACTIVE_SCOPE_ARMS = frozenset(("L0_ALL_CURRENT_SMD", "P3_PIT_DEFENSIVE_ONLY"))
 BATCH_FREEZE_SCHEMA = "BerkshireTop10HistoryBatchFreeze.v1"
 PROJECT = R.ROOT.parent.parent
 ROLES = R.RESEARCHERS
@@ -47,7 +48,7 @@ def _load_config(path: Path) -> dict[str, Any]:
     R.require(len(dates) == len(set(dates)) == 20 and dates == sorted(dates),
               "HISTORY_TEAM_DATE_SET")
     v3 = value["schema"].endswith(".v3")
-    R.require(value.get("active_scope_arm") == "L0_ALL_CURRENT_SMD"
+    R.require(value.get("active_scope_arm") in ACTIVE_SCOPE_ARMS
               and value.get("operational_scope_minimum") == 11
               and value.get("operational_scope_maximum") == 64
               and value.get("specialist_batch_maximum") in ((20, 32) if v3 else (12,))
@@ -101,6 +102,39 @@ def _financial_ledgers() -> tuple[Path, ...]:
     ledgers = tuple((R.ROOT / item).resolve() for item in plan["ledgers"])
     R.require(all(path.is_file() for path in ledgers), "HISTORY_TEAM_FINANCIAL_LEDGER_MISSING")
     return ledgers
+
+
+def _source_financial_records(
+    day: str, source: Mapping[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    embedded = source.get("financial_evidence")
+    if embedded is None:
+        return B._financial_records(day)
+    R.require(isinstance(embedded, Mapping), "HISTORY_TEAM_FINANCIAL_SLICE_INVALID")
+    body = dict(embedded)
+    supplied = body.pop("output_sha256", None)
+    records = embedded.get("records")
+    R.require(
+        supplied == R.digest(body)
+        and embedded.get("schema_version") == "BerkshireP3AgentFinancialSlice.v1"
+        and embedded.get("freeze_at") == source.get("freeze_at")
+        and isinstance(records, list)
+        and embedded.get("returns_loaded") is False
+        and embedded.get("model_calls_made") == 0
+        and embedded.get("agent_calls_made") == 0,
+        "HISTORY_TEAM_FINANCIAL_SLICE_IDENTITY_INVALID",
+    )
+    by_symbol = {
+        str(row.get("symbol")): dict(row)
+        for row in records
+        if isinstance(row, Mapping)
+    }
+    R.require(len(by_symbol) == len(records), "HISTORY_TEAM_FINANCIAL_SLICE_DUPLICATE")
+    return by_symbol, {
+        "freeze_at": source["freeze_at"],
+        "input_sha256": source["candidate_input_sha256"],
+        "screen_output_sha256": source["candidate_screen_sha256"],
+    }
 
 
 @lru_cache(maxsize=2048)
@@ -213,14 +247,16 @@ def _financial_tool_input(symbol: str, day: str) -> dict[str, Any]:
 
 
 def _material(day: str, source: Mapping[str, Any], source_binding: Mapping[str, Any],
-              *, maximum_scope: int) -> dict[str, Any]:
+              *, active_scope_arm: str, maximum_scope: int) -> dict[str, Any]:
     scopes = source["scopes"]
-    active = next(arm for arm in scopes["arms"] if arm["arm_id"] == scopes["active_scope_arm"])
+    R.require(scopes["active_scope_arm"] == active_scope_arm,
+              "HISTORY_TEAM_ACTIVE_SCOPE_IDENTITY_DRIFT")
+    active = next(arm for arm in scopes["arms"] if arm["arm_id"] == active_scope_arm)
     symbols = list(active["research_symbols"])
     R.require(symbols == sorted(set(symbols)) and 11 <= len(symbols) <= maximum_scope,
               "HISTORY_TEAM_ACTIVE_SCOPE_CAPACITY")
     companies = {str(row["symbol"]): row for row in active["companies"]}
-    financial, release_period = B._financial_records(day)
+    financial, release_period = _source_financial_records(day, source)
     R.require(set(symbols) <= set(companies) and set(symbols) <= set(financial),
               "HISTORY_TEAM_COMPANY_EVIDENCE_MISSING")
     freeze_at = str(release_period["freeze_at"])
@@ -285,6 +321,7 @@ def _material(day: str, source: Mapping[str, Any], source_binding: Mapping[str, 
             "factor_confirmation": company.get("factor_confirmation"),
             "macd_state": (company.get("macd") or {}).get("status"),
             "leader_labels": company.get("leader_labels"),
+            "methodology_limitations": list(scopes.get("known_methodology_limitations") or []),
             "interpretation": "Backward-looking evidence at T close, not a forecast, score, gate or buy signal.",
         }
         regime = {
@@ -358,8 +395,13 @@ def prepare(config_path: Path, index: int) -> dict[str, Any]:
     jobs, specs, request_hashes, structured_contracts, day_rows = [], [], [], [], []
     for period_index, day in enumerate(dates, 1):
         source, source_binding = _source_for_day(periods, bindings, day)
-        material = _material(day, source, source_binding,
-                             maximum_scope=int(config["operational_scope_maximum"]))
+        material = _material(
+            day,
+            source,
+            source_binding,
+            active_scope_arm=str(config["active_scope_arm"]),
+            maximum_scope=int(config["operational_scope_maximum"]),
+        )
         day_root = root / day
         masked_root = root / "masked-inputs" / f"P{period_index:02d}"
         full_scope = B._permute(material["coverage_rows"], f"{day}|team-lead")

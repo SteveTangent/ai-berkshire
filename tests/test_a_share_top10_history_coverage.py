@@ -29,3 +29,10 @@ def test_price_gap_audit_requires_all_current_alpha_inputs():
     assert Coverage._price_gaps(complete) == []
     incomplete = {**complete, "macd": {"status": None}}
     assert Coverage._price_gaps(incomplete) == ["macd.status"]
+
+
+def test_coverage_allows_smd_and_p3_only():
+    assert Coverage.ACTIVE_SCOPE_ARMS == {
+        "L0_ALL_CURRENT_SMD",
+        "P3_PIT_DEFENSIVE_ONLY",
+    }
