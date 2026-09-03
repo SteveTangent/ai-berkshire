@@ -1,0 +1,344 @@
+{
+  "schema": "BerkshireOutcomeSourceSupplements.v1",
+  "status": "APPROVED_SOURCE_BOUND_OUTCOME_ONLY",
+  "created_at": "2026-09-04T00:35:00+08:00",
+  "approval_record": "The user approved continuing the unchanged P3-to-Agent experiment and requested small isolated source issues be repaired or recorded without changing candidates, ranks, raw prices, costs, or execution. These records attach only issuer- and national-tax-rule-bound treatment for already completed cash or share distributions.",
+  "allowed_operations": [
+    "replace_incomplete_cash_dividend_with_issuer_total",
+    "attach_share_action_tax_treatment_from_issuer"
+  ],
+  "raw_price_source_changed": false,
+  "candidate_membership_changed": false,
+  "asv3_strategy_used": false,
+  "records": [
+    {
+      "record_id": "603288.SH:20210517:mixed-share-action-tax-treatment",
+      "operation": "attach_share_action_tax_treatment_from_issuer",
+      "ts_code": "603288.SH",
+      "ex_date": "20210517",
+      "target_fields": [
+        "bonus_share_taxable_value_per_share",
+        "share_premium_capital_reserve_non_taxable"
+      ],
+      "bonus_share_taxable_value_per_share": "1",
+      "share_premium_capital_reserve_non_taxable": true,
+      "expected_normalized_row_sha256": "bd05fedb3c56be69236a8a0fd43621a1468283828580ea87cd6428844a9b96cf",
+      "raw_row_sha256": "5814402e1e29b6a8a96ea79e5371260621e8a595621cb0b4d5edd0e53162e4a3",
+      "provider_source": {
+        "source_id": "baostock_python_query",
+        "query_sha256": "2b16050ad2367550ef5cde24023475a0bfa40b334c9751e667956b37e40c61e9",
+        "snapshot_file_sha256": "436d70d39220364ab6d443928332ab54f0d5e8818b48243dc68cd7d4d0ecd876",
+        "snapshot_payload_sha256": "1b9f8e07837e8e785191cd305c484d750f53e95312eb09a755a61a8e336fcc3b",
+        "raw_row_sha256": "5d02fb86809383fc98eeac4fcb25fe7cc34f622b8d756c6239a8ff9cf3c22f07"
+      },
+      "issuer_evidence": {
+        "source_url": "https://static.cninfo.com.cn/finalpage/2021-05-11/1209948353.PDF",
+        "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/603288-2020-dividend-implementation.pdf",
+        "file_sha256": "05d10621b5d193f11022a42001cc62ded4219360960af9778c5a8c5ae6d3561f",
+        "announcement_date": "20210511",
+        "record_date": "20210514",
+        "ex_date": "20210517",
+        "pay_date": "20210517",
+        "div_listdate": "20210518",
+        "cash_div_tax": "1.03",
+        "stk_div": "0.300000",
+        "stk_bo_rate": "0.100000",
+        "stk_co_rate": "0.200000",
+        "bonus_shares_issued": "324044321",
+        "capital_reserve_shares_issued": "648088641",
+        "pages_one_based": [1, 3]
+      },
+      "bonus_tax_rule_evidence": {
+        "source_url": "https://www.chinatax.gov.cn/chinatax/n810214/n810641/c102061/c102062/c5172932/5172932/files/%E5%BE%81%E6%94%B6%E4%B8%AA%E4%BA%BA%E6%89%80%E5%BE%97%E7%A8%8E%E8%8B%A5%E5%B9%B2%E9%97%AE%E9%A2%98%E7%9A%84%E8%A7%84%E5%AE%9A.pdf.pdf",
+        "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/china-tax-1994-089-stock-dividend-face-value.pdf",
+        "file_sha256": "b70e0e8748b35e09f636433ce1aced97029af0958590f619815fc854fb49537e",
+        "rule_number": "国税发〔1994〕089号",
+        "taxable_income_basis": "stock_face_value",
+        "pages_one_based": [7]
+      },
+      "issuer_face_value_evidence": {
+        "source_url": "https://static.cninfo.com.cn/finalpage/2021-03-31/1209486816.PDF",
+        "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/603288-2020-annual-report.pdf",
+        "file_sha256": "26b53d901f911b850c70ca86c248a0f81b3b32d618cda1516b45d3117b40d631",
+        "stock_face_value_cny": "1",
+        "pages_one_based": [140]
+      },
+      "capital_reserve_source_evidence": {
+        "source_url": "https://static.cninfo.com.cn/finalpage/2021-05-11/1209948353.PDF",
+        "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/603288-2020-dividend-implementation.pdf",
+        "file_sha256": "05d10621b5d193f11022a42001cc62ded4219360960af9778c5a8c5ae6d3561f",
+        "distribution_source": "capital_reserve_share_premium",
+        "capital_reserve_shares_issued": "648088641",
+        "pages_one_based": [1, 3]
+      },
+      "capital_reserve_tax_rule_evidence": {
+        "source_url": "https://fgk.chinatax.gov.cn/zcfgk/c100012/c5193235/content.html",
+        "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/china-tax-1997-198-capital-reserve.html",
+        "file_sha256": "817268b968f07adfcbc2393a25da1b892bf48ffd61124ef227721dc3961079d1",
+        "rule_number": "国税发〔1997〕198号",
+        "tax_treatment": "not_personal_income",
+        "share_premium_scope_clarification": {
+          "source_url": "https://fgk.chinatax.gov.cn/zcfgk/c100012/c5193247/content.html",
+          "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/china-tax-1998-289-share-premium.html",
+          "file_sha256": "ee469900d8f3fe7cb561176288aadb5e572ad15feaf7dff987d1c91a91ca8647",
+          "rule_number": "国税函〔1998〕289号",
+          "eligible_capital_reserve_source": "share_premium"
+        }
+      }
+    },
+    {
+      "record_id": "002911.SZ:20210422:capital-reserve-tax-treatment",
+      "operation": "attach_share_action_tax_treatment_from_issuer",
+      "ts_code": "002911.SZ",
+      "ex_date": "20210422",
+      "target_fields": [
+        "share_premium_capital_reserve_non_taxable"
+      ],
+      "share_premium_capital_reserve_non_taxable": true,
+      "expected_normalized_row_sha256": "c1ba07af083c99bf683b8ea1f0984686d99b175e18b77939fdc43db5f6b40cd1",
+      "raw_row_sha256": "25328c54fdeeb8171ada207e5f27328562b34c3d03f86eb4b7247060d145f722",
+      "provider_source": {
+        "source_id": "baostock_python_query",
+        "query_sha256": "f68a5429662839fd04c5bd2a247af3b1cb47e58deb5cfefbe09dce474900f98d",
+        "snapshot_file_sha256": "823ef7f0fbb06aed17708bc6e37d46050cca1e8f6f04cc3ddbac368d688df4cb",
+        "snapshot_payload_sha256": "a026c4353acbd69aa5068c953075e5037454989fdf2a92b0182944831fb27aee",
+        "raw_row_sha256": "760454cc78a5599904a8e58655f1c2031e18873d84a44b9ffb15d00b293eeac8"
+      },
+      "issuer_evidence": {
+        "source_url": "https://static.cninfo.com.cn/finalpage/2021-04-16/1209699576.PDF",
+        "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/002911-2020-dividend-implementation.pdf",
+        "file_sha256": "996a7d8116257f4e23de62b7f1bb53f171b8308e275dbd31aacdb2630d867429",
+        "announcement_date": "20210416",
+        "record_date": "20210421",
+        "ex_date": "20210422",
+        "pay_date": "20210422",
+        "div_listdate": "20210422",
+        "cash_div_tax": "0.6",
+        "stk_div": "0.700000",
+        "stk_bo_rate": "0.000000",
+        "stk_co_rate": "0.700000",
+        "capital_reserve_shares_issued": "389200000",
+        "pages_one_based": [1, 2, 3]
+      },
+      "capital_reserve_source_evidence": {
+        "source_url": "https://static.cninfo.com.cn/finalpage/2021-03-23/1209427930.PDF",
+        "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/002911-2020-profit-distribution-proposal.pdf",
+        "file_sha256": "5b2d001d3803ecf752ba19c6d3949b2a695fdc6183ecb15b21f724ae29a76702",
+        "distribution_source": "capital_reserve_share_premium",
+        "capital_reserve_shares_issued": "389200000",
+        "pages_one_based": [1]
+      },
+      "capital_reserve_tax_rule_evidence": {
+        "source_url": "https://fgk.chinatax.gov.cn/zcfgk/c100012/c5193235/content.html",
+        "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/china-tax-1997-198-capital-reserve.html",
+        "file_sha256": "817268b968f07adfcbc2393a25da1b892bf48ffd61124ef227721dc3961079d1",
+        "rule_number": "国税发〔1997〕198号",
+        "tax_treatment": "not_personal_income",
+        "share_premium_scope_clarification": {
+          "source_url": "https://fgk.chinatax.gov.cn/zcfgk/c100012/c5193247/content.html",
+          "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/china-tax-1998-289-share-premium.html",
+          "file_sha256": "ee469900d8f3fe7cb561176288aadb5e572ad15feaf7dff987d1c91a91ca8647",
+          "rule_number": "国税函〔1998〕289号",
+          "eligible_capital_reserve_source": "share_premium"
+        }
+      }
+    },
+    {
+      "record_id": "605368.SH:20230505:capital-reserve-tax-treatment",
+      "operation": "attach_share_action_tax_treatment_from_issuer",
+      "ts_code": "605368.SH",
+      "ex_date": "20230505",
+      "target_fields": [
+        "share_premium_capital_reserve_non_taxable"
+      ],
+      "share_premium_capital_reserve_non_taxable": true,
+      "expected_normalized_row_sha256": "350b238fd51d39b453ceba8f4d838c1d3b495b3ab4adeb0e882636df34d9dfa8",
+      "raw_row_sha256": "41ad01865efdf52c6a09eb82afd17b375d508dfcd412a3d2e84f338b1a136a41",
+      "provider_source": {
+        "source_id": "baostock_python_query",
+        "query_sha256": "3d3c254c0f4cfd6381d5a47e2f665945ce588db1b7d8dbb574838c4547aeb478",
+        "snapshot_file_sha256": "7528418e47eccc0200d4d41220b42e3f20181e9e174b6552ece5c4ddd4a5da1b",
+        "snapshot_payload_sha256": "de1d5986734222cf704b3af0b3692db14d070679bf63d564ef7be601d81772e1",
+        "raw_row_sha256": "8354597009315364e26b3b569768ed872c0a0f01e1137cc6ab715bdf7f63d472"
+      },
+      "issuer_evidence": {
+        "source_url": "https://static.cninfo.com.cn/finalpage/2023-04-26/1216596339.PDF",
+        "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/605368-2022-dividend-implementation.pdf",
+        "file_sha256": "832dafe0ed09c531c687f4fc31f51d517cafb4c7acf963311fcfe7a7ebfe12b1",
+        "announcement_date": "20230426",
+        "record_date": "20230504",
+        "ex_date": "20230505",
+        "pay_date": "20230505",
+        "div_listdate": "20230505",
+        "cash_div_tax": "1",
+        "stk_div": "0.400000",
+        "stk_bo_rate": "0.000000",
+        "stk_co_rate": "0.400000",
+        "capital_reserve_shares_issued": "197942536",
+        "pages_one_based": [1, 2]
+      },
+      "capital_reserve_source_evidence": {
+        "source_url": "https://static.cninfo.com.cn/finalpage/2024-03-26/1219403772.PDF",
+        "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/605368-2023-annual-report.pdf",
+        "file_sha256": "0e856d06476166f828b585de814119e1556e531f0c9b04a3bd7174f4363064ae",
+        "distribution_source": "capital_reserve_share_premium",
+        "capital_reserve_shares_issued": "197942536",
+        "pages_one_based": [56, 83, 86, 163]
+      },
+      "capital_reserve_tax_rule_evidence": {
+        "source_url": "https://fgk.chinatax.gov.cn/zcfgk/c100012/c5193235/content.html",
+        "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/china-tax-1997-198-capital-reserve.html",
+        "file_sha256": "817268b968f07adfcbc2393a25da1b892bf48ffd61124ef227721dc3961079d1",
+        "rule_number": "国税发〔1997〕198号",
+        "tax_treatment": "not_personal_income",
+        "share_premium_scope_clarification": {
+          "source_url": "https://fgk.chinatax.gov.cn/zcfgk/c100012/c5193247/content.html",
+          "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/china-tax-1998-289-share-premium.html",
+          "file_sha256": "ee469900d8f3fe7cb561176288aadb5e572ad15feaf7dff987d1c91a91ca8647",
+          "rule_number": "国税函〔1998〕289号",
+          "eligible_capital_reserve_source": "share_premium"
+        }
+      }
+    },
+    {
+      "record_id": "600188.SH:20220714:issuer-total-cash",
+      "operation": "replace_incomplete_cash_dividend_with_issuer_total",
+      "ts_code": "600188.SH",
+      "ex_date": "20220714",
+      "target_field": "cash_div_tax",
+      "expected_value": "1.6",
+      "replacement_value": "2.00",
+      "expected_normalized_row_sha256": "b902ed506a8491019ee18ffd103583ad27849e99e096376ff78bee0204967e34",
+      "provider_source": {
+        "source_id": "baostock_python_query",
+        "query_sha256": "c963c67add392d2443a3e42dfce820f6c4ed9c7702ce9f0c8242e458b89d020d",
+        "snapshot_file_sha256": "ce018dc2e0bb76906b2c170f7f653b368d3e5672a913648fe0977bca016bb160",
+        "snapshot_payload_sha256": "9b51eab80537e8596d7b352f09fd2e27f6f8eb1bbd1418eb3dfc4331c8c7e53d",
+        "raw_row_sha256": "181070d4caf80a17ba3f5e62f1cd6c00fd033b5c456476a30a7095c430d6cc0b"
+      },
+      "issuer_evidence": {
+        "source_url": "https://static.cninfo.com.cn/finalpage/2022-07-08/1213984600.PDF",
+        "path": "local/berkshire-top10-history-team-v3-final/outcome-source-evidence/600188-20220714-2021-dividend-implementation.pdf",
+        "file_sha256": "5eca0364b141f5a855525a6a38aaf9b904f41619d0a07d81a228c903fe5edfdb",
+        "announcement_date": "20220708",
+        "record_date": "20220713",
+        "ex_date": "20220714",
+        "pay_date": "20220714",
+        "ordinary_cash_div_tax": "1.60",
+        "special_cash_div_tax": "0.40",
+        "total_cash_div_tax": "2.00",
+        "differential_distribution": false,
+        "pages_one_based": [1, 2]
+      }
+    },
+    {
+      "record_id": "002847.SZ:20230518:capital-reserve-tax-treatment",
+      "operation": "attach_share_action_tax_treatment_from_issuer",
+      "ts_code": "002847.SZ",
+      "ex_date": "20230518",
+      "target_fields": [
+        "share_premium_capital_reserve_non_taxable"
+      ],
+      "share_premium_capital_reserve_non_taxable": true,
+      "expected_normalized_row_sha256": "690eba84e6e33b2e4dcae51560643c440c1f61aac3a538a104c397ca6b76a053",
+      "raw_row_sha256": "30b9688a99b0f16c8bd22b4124f43a1f69b2e6c5e33049329d29f6fb1f30654b",
+      "provider_source": {
+        "source_id": "baostock_python_query",
+        "query_sha256": "2c28c21e70253844715f26d6492f8b43d8cd6424a5bf2758303a3d46fbe84007",
+        "snapshot_file_sha256": "302ca1827b93e8c94de6dc1d693b4d147166b3d158f335706e1159014d336c8e",
+        "snapshot_payload_sha256": "aa814f192393776807388242b9a8abb8289c821097642c5967c7c6d890b5d28f",
+        "raw_row_sha256": "63900a21d8777cb0748f9a5e90050edbe6566c307ed01963563616fafb893adf"
+      },
+      "issuer_evidence": {
+        "source_url": "https://static.cninfo.com.cn/finalpage/2023-05-11/1216789584.PDF",
+        "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/002847-2022-dividend-implementation.pdf",
+        "file_sha256": "143fbe41601c9a29b8aa6ed4841d91ce9098b23685b8005d74909b09a6ba1bda",
+        "announcement_date": "20230511",
+        "record_date": "20230517",
+        "ex_date": "20230518",
+        "pay_date": "20230518",
+        "div_listdate": "20230518",
+        "cash_div_tax": "1.5",
+        "stk_div": "0.500000",
+        "stk_bo_rate": "0.000000",
+        "stk_co_rate": "0.500000",
+        "capital_reserve_shares_issued": "64302495",
+        "pages_one_based": [1, 2, 3]
+      },
+      "capital_reserve_source_evidence": {
+        "source_url": "https://static.cninfo.com.cn/finalpage/2023-08-03/1217453747.PDF",
+        "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/002847-2023-half-year-report.pdf",
+        "file_sha256": "4f56d25e769df924f4bd79da42b3c000f72d6610e6e55c4c6511d3773e29c7be",
+        "distribution_source": "capital_reserve_share_premium",
+        "capital_reserve_shares_issued": "64302495",
+        "pages_one_based": [104]
+      },
+      "capital_reserve_tax_rule_evidence": {
+        "source_url": "https://fgk.chinatax.gov.cn/zcfgk/c100012/c5193235/content.html",
+        "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/china-tax-1997-198-capital-reserve.html",
+        "file_sha256": "817268b968f07adfcbc2393a25da1b892bf48ffd61124ef227721dc3961079d1",
+        "rule_number": "国税发〔1997〕198号",
+        "tax_treatment": "not_personal_income",
+        "share_premium_scope_clarification": {
+          "source_url": "https://fgk.chinatax.gov.cn/zcfgk/c100012/c5193247/content.html",
+          "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/china-tax-1998-289-share-premium.html",
+          "file_sha256": "ee469900d8f3fe7cb561176288aadb5e572ad15feaf7dff987d1c91a91ca8647",
+          "rule_number": "国税函〔1998〕289号",
+          "eligible_capital_reserve_source": "share_premium"
+        }
+      }
+    },
+    {
+      "record_id": "600694.SH:20250610:bonus-share-tax-basis",
+      "operation": "attach_share_action_tax_treatment_from_issuer",
+      "ts_code": "600694.SH",
+      "ex_date": "20250610",
+      "target_fields": [
+        "bonus_share_taxable_value_per_share"
+      ],
+      "bonus_share_taxable_value_per_share": "1",
+      "expected_normalized_row_sha256": "cdd6ac003daa272e491c122b428f37163d3f5dea891b60ca9d851bc9b41867a9",
+      "raw_row_sha256": "861bee10abe15e1b3a304bb2f8d7c4f933ca88c229cd080087e755f396a55853",
+      "provider_source": {
+        "source_id": "baostock_python_query",
+        "query_sha256": "bd7cb1c914e53b61e834281e626c05419468ade8517f15e087e52454fd6f338c",
+        "snapshot_file_sha256": "b1fa3ffa88c7a4b5890832459a132db6450c4ebe0d4085ad28974016e1fbba69",
+        "snapshot_payload_sha256": "65c995fc912122c11c13fe4dc2656d239e3fbf143e790bc1b821213222fde978",
+        "raw_row_sha256": "cf27e4dd1a1c0f1a8eb89892109852e6ef0000c457e5266d5c282f4a9099a9d3"
+      },
+      "issuer_evidence": {
+        "source_url": "https://static.cninfo.com.cn/finalpage/2025-05-30/1223719591.PDF",
+        "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/600694-2024-dividend-implementation.pdf",
+        "file_sha256": "47f0b9cd4468df17bd47a85cef32b895b25e2149e57d098bae06530003dcccc1",
+        "announcement_date": "20250530",
+        "record_date": "20250609",
+        "ex_date": "20250610",
+        "pay_date": "20250610",
+        "div_listdate": "20250610",
+        "cash_div_tax": "1",
+        "stk_div": "0.100000",
+        "stk_bo_rate": "0.100000",
+        "stk_co_rate": "0",
+        "bonus_shares_issued": "31615257",
+        "pages_one_based": [1, 2, 3]
+      },
+      "bonus_tax_rule_evidence": {
+        "source_url": "https://www.chinatax.gov.cn/chinatax/n810214/n810641/c102061/c102062/c5172932/5172932/files/%E5%BE%81%E6%94%B6%E4%B8%AA%E4%BA%BA%E6%89%80%E5%BE%97%E7%A8%8E%E8%8B%A5%E5%B9%B2%E9%97%AE%E9%A2%98%E7%9A%84%E8%A7%84%E5%AE%9A.pdf.pdf",
+        "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/china-tax-1994-089-stock-dividend-face-value.pdf",
+        "file_sha256": "b70e0e8748b35e09f636433ce1aced97029af0958590f619815fc854fb49537e",
+        "rule_number": "国税发〔1994〕089号",
+        "taxable_income_basis": "stock_face_value",
+        "pages_one_based": [7]
+      },
+      "issuer_face_value_evidence": {
+        "source_url": "https://static.cninfo.com.cn/finalpage/2025-05-30/1223719591.PDF",
+        "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/600694-2024-dividend-implementation.pdf",
+        "file_sha256": "47f0b9cd4468df17bd47a85cef32b895b25e2149e57d098bae06530003dcccc1",
+        "stock_face_value_cny": "1",
+        "derivation": "The issuer states a CNY 0.01 tax amount for 0.1 bonus share at the disclosed 10 percent rate, which binds the CNY 1 face-value basis.",
+        "pages_one_based": [2]
+      }
+    }
+  ],
+  "payload_sha256": "01072c5b164a7ef723677f47885fc43e7f1fc5d65d8b0b81da6a80c73d32511c"
+}

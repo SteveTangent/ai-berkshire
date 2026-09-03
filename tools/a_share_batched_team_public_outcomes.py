@@ -14,7 +14,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import importlib
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import a_share_batched_team_return as B
 import a_share_candidate_event_study as E
@@ -256,22 +256,25 @@ def _apply_audited_outcome_supplements(securities: dict[str, dict[str, Any]],
                                        raw_dividend_index: dict[tuple[str, str], list[dict[str, Any]]],
                                        capital: dict[str, Any]) -> dict[str, Any] | None:
     """Apply source-bound dividend corrections without touching prices or ranks."""
-    binding = capital.get("audited_outcome_source_supplements")
-    if binding is None:
+    binding_value = capital.get("audited_outcome_source_supplements")
+    if binding_value is None:
         return None
     supported = {
         "replace_incomplete_cash_dividend_with_issuer_total",
         "attach_bonus_share_tax_basis_from_issuer",
+        "attach_share_action_tax_treatment_from_issuer",
     }
-    allowed = binding.get("allowed_operations") if isinstance(binding, dict) else None
-    R.require(isinstance(binding, dict)
-              and isinstance(allowed, list) and allowed
-              and len(allowed) == len(set(allowed))
-              and set(allowed).issubset(supported)
-              and binding.get("raw_price_source_changed") is False
-              and binding.get("candidate_membership_changed") is False
-              and binding.get("asv3_strategy_used") is False,
+    allowed_value = binding_value.get("allowed_operations") if isinstance(binding_value, dict) else None
+    R.require(isinstance(binding_value, dict)
+              and isinstance(allowed_value, list) and allowed_value
+              and len(allowed_value) == len(set(allowed_value))
+              and set(allowed_value).issubset(supported)
+              and binding_value.get("raw_price_source_changed") is False
+              and binding_value.get("candidate_membership_changed") is False
+              and binding_value.get("asv3_strategy_used") is False,
               "INVALID_OUTCOME_SUPPLEMENT_BINDING")
+    binding = cast(dict[str, Any], binding_value)
+    allowed = cast(list[str], allowed_value)
     config_path = (R.ROOT / str(binding.get("path"))).resolve()
     R.require(config_path.is_relative_to(R.ROOT.resolve()), "OUTCOME_SUPPLEMENT_PATH_OUTSIDE_FORK")
     config = R.parse_response(config_path.read_bytes())
@@ -285,12 +288,16 @@ def _apply_audited_outcome_supplements(securities: dict[str, dict[str, Any]],
               and config.get("candidate_membership_changed") is False
               and config.get("asv3_strategy_used") is False,
               "OUTCOME_SUPPLEMENT_CONFIG_CHANGED")
-    records = config.get("records")
-    R.require(isinstance(records, list) and records, "OUTCOME_SUPPLEMENT_RECORDS_INVALID")
-    applied, seen = [], set()
-    for record in records:
-        R.require(isinstance(record, dict) and record.get("operation") in allowed,
+    records_value = config.get("records")
+    R.require(isinstance(records_value, list) and records_value,
+              "OUTCOME_SUPPLEMENT_RECORDS_INVALID")
+    records = cast(list[Any], records_value)
+    applied: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, str]] = set()
+    for record_value in records:
+        R.require(isinstance(record_value, dict) and record_value.get("operation") in allowed,
                   "OUTCOME_SUPPLEMENT_OPERATION_NOT_ALLOWED")
+        record = cast(dict[str, Any], record_value)
         operation = record["operation"]
         symbol, ex_date = str(record.get("ts_code")), str(record.get("ex_date"))
         identity = (symbol, ex_date, operation)
@@ -302,22 +309,27 @@ def _apply_audited_outcome_supplements(securities: dict[str, dict[str, Any]],
         R.require(isinstance(expected_source, dict) and len(matching_sources) == 1,
                   "OUTCOME_SUPPLEMENT_PROVIDER_SOURCE_CHANGED")
         source = matching_sources[0]
-        security = securities.get(symbol)
-        R.require(isinstance(security, dict), "OUTCOME_SUPPLEMENT_SYMBOL_MISSING")
-        rows = security.get("dividend")
-        matches = [row for row in rows if isinstance(row, dict) and row.get("ex_date") == ex_date]
+        security_value = securities.get(symbol)
+        R.require(isinstance(security_value, dict), "OUTCOME_SUPPLEMENT_SYMBOL_MISSING")
+        security = cast(dict[str, Any], security_value)
+        rows_value = security.get("dividend")
+        R.require(isinstance(rows_value, list), "OUTCOME_SUPPLEMENT_DIVIDEND_ROWS_INVALID")
+        rows = cast(list[Any], rows_value)
+        matches = [cast(dict[str, Any], row) for row in rows
+                   if isinstance(row, dict) and row.get("ex_date") == ex_date]
         R.require(len(matches) == 1, "OUTCOME_SUPPLEMENT_ROW_NOT_UNIQUE")
         row = matches[0]
         before_sha = R.digest(row)
         R.require(before_sha == record.get("expected_normalized_row_sha256"),
                   "OUTCOME_SUPPLEMENT_NORMALIZED_ROW_CHANGED")
-        issuer = record.get("issuer_evidence")
-        R.require(isinstance(issuer, dict)
-                  and issuer.get("source_url", "").startswith("https://static.cninfo.com.cn/")
-                  and issuer.get("ex_date") == ex_date
-                  and issuer.get("record_date") == row.get("record_date")
-                  and issuer.get("pay_date") == row.get("pay_date"),
+        issuer_value = record.get("issuer_evidence")
+        R.require(isinstance(issuer_value, dict)
+                  and issuer_value.get("source_url", "").startswith("https://static.cninfo.com.cn/")
+                  and issuer_value.get("ex_date") == ex_date
+                  and issuer_value.get("record_date") == row.get("record_date")
+                  and issuer_value.get("pay_date") == row.get("pay_date"),
                   "OUTCOME_SUPPLEMENT_ISSUER_EVIDENCE_INVALID")
+        issuer = cast(dict[str, Any], issuer_value)
         issuer_path = (R.ROOT / str(issuer.get("path"))).resolve()
         R.require(issuer_path.is_relative_to(R.ROOT.resolve())
                   and R.file_hash(issuer_path) == issuer.get("file_sha256"),
@@ -342,7 +354,7 @@ def _apply_audited_outcome_supplements(securities: dict[str, dict[str, Any]],
                 "provider_source": source,
                 "issuer_source_url": issuer["source_url"], "issuer_file_sha256": issuer["file_sha256"],
             }
-        else:
+        elif operation == "attach_bonus_share_tax_basis_from_issuer":
             R.require(record.get("target_field") == "bonus_share_taxable_value_per_share"
                       and issuer.get("distribution_source") == "undistributed_profit"
                       and issuer.get("div_listdate") == row.get("div_listdate")
@@ -351,16 +363,19 @@ def _apply_audited_outcome_supplements(securities: dict[str, dict[str, Any]],
                       and str(issuer.get("stk_bo_rate")) == str(row.get("stk_bo_rate"))
                       and str(issuer.get("stk_co_rate")) == str(row.get("stk_co_rate")),
                       "OUTCOME_SUPPLEMENT_BONUS_SOURCE_MISMATCH")
-            tax = record.get("tax_rule_evidence")
-            face = tax.get("issuer_face_value_derivation") if isinstance(tax, dict) else None
-            R.require(isinstance(tax, dict)
-                      and tax.get("source_url", "").startswith("https://www.chinatax.gov.cn/")
-                      and tax.get("rule_number") == "国税发〔1994〕089号"
-                      and tax.get("taxable_income_basis") == "stock_face_value"
-                      and str(tax.get("issuer_stock_face_value_cny")) == "1"
-                      and isinstance(face, dict)
-                      and face.get("issuer_file_sha256") == issuer.get("file_sha256"),
+            tax_value = record.get("tax_rule_evidence")
+            face_value = tax_value.get("issuer_face_value_derivation") \
+                if isinstance(tax_value, dict) else None
+            R.require(isinstance(tax_value, dict)
+                      and tax_value.get("source_url", "").startswith("https://www.chinatax.gov.cn/")
+                      and tax_value.get("rule_number") == "国税发〔1994〕089号"
+                      and tax_value.get("taxable_income_basis") == "stock_face_value"
+                      and str(tax_value.get("issuer_stock_face_value_cny")) == "1"
+                      and isinstance(face_value, dict)
+                      and face_value.get("issuer_file_sha256") == issuer.get("file_sha256"),
                       "OUTCOME_SUPPLEMENT_TAX_RULE_INVALID")
+            tax = cast(dict[str, Any], tax_value)
+            face = cast(dict[str, Any], face_value)
             tax_path = (R.ROOT / str(tax.get("path"))).resolve()
             R.require(tax_path.is_relative_to(R.ROOT.resolve())
                       and R.file_hash(tax_path) == tax.get("file_sha256"),
@@ -393,6 +408,125 @@ def _apply_audited_outcome_supplements(securities: dict[str, dict[str, Any]],
                 "corporate_action_evidence_sha256": E._canonical_sha256(evidence),
                 "issuer_source_url": issuer["source_url"], "issuer_file_sha256": issuer["file_sha256"],
                 "tax_rule_source_url": tax["source_url"], "tax_rule_file_sha256": tax["file_sha256"],
+            }
+        else:
+            bonus_rate = _number(row.get("stk_bo_rate"), "dividend.stk_bo_rate", allow_empty_zero=True)
+            reserve_rate = _number(row.get("stk_co_rate"), "dividend.stk_co_rate", allow_empty_zero=True)
+            stock_rate = _number(row.get("stk_div"), "dividend.stk_div", allow_empty_zero=True)
+            expected_targets = []
+            if bonus_rate > 0:
+                expected_targets.append("bonus_share_taxable_value_per_share")
+            if reserve_rate > 0:
+                expected_targets.append("share_premium_capital_reserve_non_taxable")
+            R.require(stock_rate == bonus_rate + reserve_rate > 0
+                      and record.get("target_fields") == expected_targets
+                      and record.get("raw_row_sha256") == E._canonical_sha256(row)
+                      and issuer.get("div_listdate") == row.get("div_listdate")
+                      and _number(issuer.get("cash_div_tax"), "issuer.cash_div_tax", allow_empty_zero=True)
+                          == _number(row.get("cash_div_tax"), "dividend.cash_div_tax", allow_empty_zero=True)
+                      and _number(issuer.get("stk_div"), "issuer.stk_div", allow_empty_zero=True) == stock_rate
+                      and _number(issuer.get("stk_bo_rate"), "issuer.stk_bo_rate", allow_empty_zero=True) == bonus_rate
+                      and _number(issuer.get("stk_co_rate"), "issuer.stk_co_rate", allow_empty_zero=True) == reserve_rate,
+                      "OUTCOME_SUPPLEMENT_SHARE_ACTION_SOURCE_MISMATCH")
+            evidence = {
+                "ts_code": symbol, "ex_date": ex_date,
+                "raw_row_sha256": record["raw_row_sha256"],
+                "source_sha256": issuer["file_sha256"],
+                "cash_div_tax": row["cash_div_tax"], "stk_div": row["stk_div"],
+                "stk_bo_rate": row["stk_bo_rate"], "stk_co_rate": row["stk_co_rate"],
+            }
+            tax_rule_files = []
+            if bonus_rate > 0:
+                bonus_basis = _number(record.get("bonus_share_taxable_value_per_share"),
+                                      "supplement.bonus_share_taxable_value_per_share")
+                bonus_tax_value = record.get("bonus_tax_rule_evidence")
+                face_value = record.get("issuer_face_value_evidence")
+                R.require(bonus_basis == Decimal("1")
+                          and isinstance(bonus_tax_value, dict)
+                          and bonus_tax_value.get("source_url", "").startswith("https://www.chinatax.gov.cn/")
+                          and bonus_tax_value.get("rule_number") == "国税发〔1994〕089号"
+                          and bonus_tax_value.get("taxable_income_basis") == "stock_face_value"
+                          and isinstance(face_value, dict)
+                          and face_value.get("source_url", "").startswith("https://static.cninfo.com.cn/")
+                          and str(face_value.get("stock_face_value_cny")) == "1"
+                          and _number(issuer.get("bonus_shares_issued"),
+                                      "issuer.bonus_shares_issued") > 0,
+                          "OUTCOME_SUPPLEMENT_BONUS_TAX_EVIDENCE_INVALID")
+                bonus_tax = cast(dict[str, Any], bonus_tax_value)
+                face = cast(dict[str, Any], face_value)
+                bonus_tax_path = (R.ROOT / str(bonus_tax.get("path"))).resolve()
+                face_path = (R.ROOT / str(face.get("path"))).resolve()
+                R.require(bonus_tax_path.is_relative_to(R.ROOT.resolve())
+                          and face_path.is_relative_to(R.ROOT.resolve())
+                          and R.file_hash(bonus_tax_path) == bonus_tax.get("file_sha256")
+                          and R.file_hash(face_path) == face.get("file_sha256"),
+                          "OUTCOME_SUPPLEMENT_BONUS_TAX_FILE_CHANGED")
+                evidence["bonus_share_taxable_value_per_share"] = str(
+                    record["bonus_share_taxable_value_per_share"])
+                tax_rule_files.extend([bonus_tax["file_sha256"], face["file_sha256"]])
+            else:
+                R.require(record.get("bonus_share_taxable_value_per_share") is None
+                          and record.get("bonus_tax_rule_evidence") is None
+                          and record.get("issuer_face_value_evidence") is None,
+                          "OUTCOME_SUPPLEMENT_UNEXPECTED_BONUS_EVIDENCE")
+            if reserve_rate > 0:
+                reserve_source_value = record.get("capital_reserve_source_evidence")
+                reserve_tax_value = record.get("capital_reserve_tax_rule_evidence")
+                clarification_value = reserve_tax_value.get("share_premium_scope_clarification") \
+                    if isinstance(reserve_tax_value, dict) else None
+                R.require(record.get("share_premium_capital_reserve_non_taxable") is True
+                          and isinstance(reserve_source_value, dict)
+                          and reserve_source_value.get("source_url", "").startswith("https://static.cninfo.com.cn/")
+                          and reserve_source_value.get("distribution_source") == "capital_reserve_share_premium"
+                          and isinstance(reserve_tax_value, dict)
+                          and reserve_tax_value.get("source_url", "").startswith("https://fgk.chinatax.gov.cn/")
+                          and reserve_tax_value.get("rule_number") == "国税发〔1997〕198号"
+                          and reserve_tax_value.get("tax_treatment") == "not_personal_income"
+                          and isinstance(clarification_value, dict)
+                          and clarification_value.get("source_url", "").startswith("https://fgk.chinatax.gov.cn/")
+                          and clarification_value.get("rule_number") == "国税函〔1998〕289号"
+                          and clarification_value.get("eligible_capital_reserve_source") == "share_premium",
+                          "OUTCOME_SUPPLEMENT_CAPITAL_RESERVE_EVIDENCE_INVALID")
+                reserve_source = cast(dict[str, Any], reserve_source_value)
+                reserve_tax = cast(dict[str, Any], reserve_tax_value)
+                clarification = cast(dict[str, Any], clarification_value)
+                reserve_source_path = (R.ROOT / str(reserve_source.get("path"))).resolve()
+                reserve_tax_path = (R.ROOT / str(reserve_tax.get("path"))).resolve()
+                clarification_path = (R.ROOT / str(clarification.get("path"))).resolve()
+                issued = _number(reserve_source.get("capital_reserve_shares_issued"),
+                                 "capital_reserve.capital_reserve_shares_issued")
+                issuer_issued = _number(issuer.get("capital_reserve_shares_issued"),
+                                        "issuer.capital_reserve_shares_issued")
+                R.require(reserve_source_path.is_relative_to(R.ROOT.resolve())
+                          and reserve_tax_path.is_relative_to(R.ROOT.resolve())
+                          and clarification_path.is_relative_to(R.ROOT.resolve())
+                          and R.file_hash(reserve_source_path) == reserve_source.get("file_sha256")
+                          and R.file_hash(reserve_tax_path) == reserve_tax.get("file_sha256")
+                          and R.file_hash(clarification_path) == clarification.get("file_sha256")
+                          and issued == issuer_issued > 0,
+                          "OUTCOME_SUPPLEMENT_CAPITAL_RESERVE_FILE_OR_AMOUNT_CHANGED")
+                evidence["share_premium_capital_reserve_non_taxable"] = True
+                tax_rule_files.extend([
+                    reserve_source["file_sha256"], reserve_tax["file_sha256"],
+                    clarification["file_sha256"],
+                ])
+            else:
+                R.require(record.get("share_premium_capital_reserve_non_taxable") is None
+                          and record.get("capital_reserve_source_evidence") is None
+                          and record.get("capital_reserve_tax_rule_evidence") is None,
+                          "OUTCOME_SUPPLEMENT_UNEXPECTED_CAPITAL_RESERVE_EVIDENCE")
+            existing = security.setdefault("corporate_action_evidence", [])
+            R.require(not any(item.get("ts_code") == symbol and item.get("ex_date") == ex_date
+                              for item in existing), "DUPLICATE_CORPORATE_ACTION_EVIDENCE")
+            existing.append(evidence)
+            item = {
+                "record_id": record.get("record_id"), "ts_code": symbol, "ex_date": ex_date,
+                "operation": operation, "target_fields": expected_targets,
+                "before_row_sha256": before_sha, "after_row_sha256": R.digest(row),
+                "provider_source": source, "corporate_action_evidence": evidence,
+                "corporate_action_evidence_sha256": E._canonical_sha256(evidence),
+                "issuer_source_url": issuer["source_url"], "issuer_file_sha256": issuer["file_sha256"],
+                "supporting_file_sha256": sorted(set(tax_rule_files)),
             }
         security.setdefault("outcome_source_supplement_audit", []).append(item)
         applied.append(item)

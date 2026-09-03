@@ -233,3 +233,106 @@ def test_source_bound_bonus_tax_basis_adds_only_exact_evidence_and_rejects_file_
         P._apply_audited_outcome_supplements(
             {"600486.SH": {"daily": [{"close": "10"}], "dividend": [row.copy()]}},
             {("600486.SH", "20230717"): [provider]}, capital)
+
+
+@pytest.mark.parametrize(("bonus_rate", "reserve_rate", "expected_targets"), [
+    ("0.100000", "0.200000", [
+        "bonus_share_taxable_value_per_share", "share_premium_capital_reserve_non_taxable"]),
+    ("0.000000", "0.700000", ["share_premium_capital_reserve_non_taxable"]),
+])
+def test_source_bound_share_action_tax_treatment_supports_mixed_and_reserve_only(
+        tmp_path, monkeypatch, bonus_rate, reserve_rate, expected_targets):
+    files = {
+        name: tmp_path / name for name in (
+            "issuer.pdf", "face.pdf", "bonus-tax.pdf", "reserve-source.pdf",
+            "reserve-tax.html", "reserve-scope.html")
+    }
+    for name, path in files.items():
+        path.write_bytes(name.encode())
+    provider = {"source_id": P.SOURCE_ID, "query_sha256": "a" * 64,
+                "snapshot_file_sha256": "b" * 64, "snapshot_payload_sha256": "c" * 64,
+                "raw_row_sha256": "d" * 64}
+    stock_rate = str(P.Decimal(bonus_rate) + P.Decimal(reserve_rate))
+    row = {"ts_code": "603288.SH", "end_date": "20210517", "ann_date": "20210517",
+           "div_proc": "实施", "stk_div": stock_rate, "stk_bo_rate": bonus_rate,
+           "stk_co_rate": reserve_rate, "cash_div": "0.917或1.03", "cash_div_tax": "1.03",
+           "record_date": "20210514", "ex_date": "20210517", "pay_date": "20210517",
+           "div_listdate": "20210518", "imp_ann_date": "20210517",
+           "base_date": None, "base_share": None}
+    record = {
+        "record_id": "test-share-action", "operation": "attach_share_action_tax_treatment_from_issuer",
+        "ts_code": "603288.SH", "ex_date": "20210517", "target_fields": expected_targets,
+        "expected_normalized_row_sha256": P.R.digest(row),
+        "raw_row_sha256": P.E._canonical_sha256(row), "provider_source": provider,
+        "issuer_evidence": {
+            "source_url": "https://static.cninfo.com.cn/issuer.pdf", "path": "issuer.pdf",
+            "file_sha256": P.R.file_hash(files["issuer.pdf"]), "record_date": "20210514",
+            "ex_date": "20210517", "pay_date": "20210517", "div_listdate": "20210518",
+            "cash_div_tax": "1.03", "stk_div": stock_rate,
+            "stk_bo_rate": bonus_rate, "stk_co_rate": reserve_rate,
+            "bonus_shares_issued": "100", "capital_reserve_shares_issued": "200",
+        },
+        "share_premium_capital_reserve_non_taxable": True,
+        "capital_reserve_source_evidence": {
+            "source_url": "https://static.cninfo.com.cn/reserve.pdf", "path": "reserve-source.pdf",
+            "file_sha256": P.R.file_hash(files["reserve-source.pdf"]),
+            "distribution_source": "capital_reserve_share_premium",
+            "capital_reserve_shares_issued": "200",
+        },
+        "capital_reserve_tax_rule_evidence": {
+            "source_url": "https://fgk.chinatax.gov.cn/reserve.html", "path": "reserve-tax.html",
+            "file_sha256": P.R.file_hash(files["reserve-tax.html"]),
+            "rule_number": "国税发〔1997〕198号", "tax_treatment": "not_personal_income",
+            "share_premium_scope_clarification": {
+                "source_url": "https://fgk.chinatax.gov.cn/scope.html", "path": "reserve-scope.html",
+                "file_sha256": P.R.file_hash(files["reserve-scope.html"]),
+                "rule_number": "国税函〔1998〕289号",
+                "eligible_capital_reserve_source": "share_premium",
+            },
+        },
+    }
+    if P.Decimal(bonus_rate) > 0:
+        record.update({
+            "bonus_share_taxable_value_per_share": "1",
+            "bonus_tax_rule_evidence": {
+                "source_url": "https://www.chinatax.gov.cn/bonus.pdf", "path": "bonus-tax.pdf",
+                "file_sha256": P.R.file_hash(files["bonus-tax.pdf"]),
+                "rule_number": "国税发〔1994〕089号", "taxable_income_basis": "stock_face_value",
+            },
+            "issuer_face_value_evidence": {
+                "source_url": "https://static.cninfo.com.cn/face.pdf", "path": "face.pdf",
+                "file_sha256": P.R.file_hash(files["face.pdf"]), "stock_face_value_cny": "1",
+            },
+        })
+    config = {
+        "schema": "BerkshireOutcomeSourceSupplements.v1",
+        "status": "APPROVED_SOURCE_BOUND_OUTCOME_ONLY",
+        "allowed_operations": ["attach_share_action_tax_treatment_from_issuer"],
+        "raw_price_source_changed": False, "candidate_membership_changed": False,
+        "asv3_strategy_used": False, "records": [record],
+    }
+    config["payload_sha256"] = P.R.digest(config)
+    config_path = tmp_path / "supplements.json"
+    config_path.write_text(json.dumps(config))
+    monkeypatch.setattr(P.R, "ROOT", tmp_path)
+    capital = {"audited_outcome_source_supplements": {
+        "path": "supplements.json", "file_sha256": P.R.file_hash(config_path),
+        "allowed_operations": ["attach_share_action_tax_treatment_from_issuer"],
+        "raw_price_source_changed": False, "candidate_membership_changed": False,
+        "asv3_strategy_used": False}}
+    securities = {"603288.SH": {"daily": [{"close": "10"}], "dividend": [row.copy()]}}
+    audit = P._apply_audited_outcome_supplements(
+        securities, {("603288.SH", "20210517"): [provider]}, capital)
+
+    proof = securities["603288.SH"]["corporate_action_evidence"][0]
+    assert securities["603288.SH"]["daily"] == [{"close": "10"}]
+    assert securities["603288.SH"]["dividend"] == [row]
+    assert proof["share_premium_capital_reserve_non_taxable"] is True
+    assert ("bonus_share_taxable_value_per_share" in proof) == (P.Decimal(bonus_rate) > 0)
+    assert audit["candidate_membership_changed"] is False
+
+    files["reserve-tax.html"].write_bytes(b"changed")
+    with pytest.raises(P.R.ContractError, match="OUTCOME_SUPPLEMENT_CAPITAL_RESERVE_FILE_OR_AMOUNT_CHANGED"):
+        P._apply_audited_outcome_supplements(
+            {"603288.SH": {"daily": [{"close": "10"}], "dividend": [row.copy()]}},
+            {("603288.SH", "20210517"): [provider]}, capital)
