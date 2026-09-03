@@ -16,7 +16,7 @@ import math
 from pathlib import Path
 import random
 from statistics import median
-from typing import Any, Iterable
+from typing import Any, Iterable, cast
 
 import a_share_batched_team_public_outcomes as P
 import a_share_batched_team_return as B
@@ -42,11 +42,14 @@ def combine(batch_paths: list[Path], capital_path: Path, destination: Path) -> d
     capital = _read(capital_path)
     T.execution_protocol(capital, 1)
     R.require(len(batch_paths) == 4, "V3_REQUIRES_FOUR_FROZEN_BATCHES")
-    values, sources, days = [], [], []
+    values: list[dict[str, Any]] = []
+    sources: list[dict[str, Any]] = []
+    days: list[dict[str, Any]] = []
     for path in batch_paths:
         value = _read(path)
-        batch_days = value.get("days")
-        R.require(isinstance(batch_days, list) and batch_days, "EMPTY_FROZEN_BATCH")
+        raw_days = value.get("days")
+        R.require(isinstance(raw_days, list) and raw_days, "EMPTY_FROZEN_BATCH")
+        batch_days = cast(list[dict[str, Any]], raw_days)
         scoped = {**capital, "freeze_dates": [row["day"] for row in batch_days]}
         B.validate_frozen(value, scoped)
         values.append(value)
@@ -55,12 +58,19 @@ def combine(batch_paths: list[Path], capital_path: Path, destination: Path) -> d
             "path": str(path.relative_to(R.ROOT)),
             "file_sha256": R.file_hash(path),
             "release_sha256": value["release_sha256"],
+            "fork_commit": value["identity"]["fork_commit"],
             "freeze_dates": scoped["freeze_dates"],
         })
     first = values[0]
+    stable_identity = {key: value for key, value in first["identity"].items()
+                       if key != "fork_commit"}
     for value in values[1:]:
-        R.require(value["identity"] == first["identity"] and value["model_id"] == first["model_id"]
-                  and value["architecture_id"] == first["architecture_id"], "V3_BATCH_IDENTITY_CHANGED")
+        other_stable = {key: item for key, item in value["identity"].items()
+                        if key != "fork_commit"}
+        R.require(other_stable == stable_identity
+                  and value["model_id"] == first["model_id"]
+                  and value["architecture_id"] == first["architecture_id"],
+                  "V3_BATCH_STABLE_IDENTITY_CHANGED")
     expected = capital["freeze_dates"]
     R.require([row["day"] for row in days] == expected and len(expected) == len(set(expected)),
               "V3_COMBINED_DATE_ORDER_CHANGED")
@@ -68,7 +78,11 @@ def combine(batch_paths: list[Path], capital_path: Path, destination: Path) -> d
         "schema": "BerkshireBatchedTop10Freeze.v1",
         "created_at": max(value["created_at"] for value in values),
         "architecture_id": first["architecture_id"],
-        "identity": first["identity"],
+        "identity": stable_identity,
+        "execution_fork_commits": list(dict.fromkeys(
+            source["fork_commit"] for source in sources
+        )),
+        "single_execution_commit": len({source["fork_commit"] for source in sources}) == 1,
         "model_id": first["model_id"],
         "days": days,
         "source_batch_releases": sources,
