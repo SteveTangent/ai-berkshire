@@ -39,3 +39,29 @@ def test_history_team_allows_versioned_p3_scope_without_changing_smd_configs():
         "L0_ALL_CURRENT_SMD",
         "P3_PIT_DEFENSIVE_ONLY",
     }
+
+
+def test_reserved_twenty_date_p3_agent_path_is_separate_and_exact():
+    config = Team._load_config(
+        Team.R.ROOT / "config/a_share_top10_history_team_p3_reserved20.json"
+    )
+    dates = [day for batch in config["date_batches"] for day in batch]
+    assert len(dates) == len(set(dates)) == 20
+    assert dates == sorted(dates)
+    assert config["active_scope_arm"] == "P3_PIT_DEFENSIVE_ONLY"
+    assert config["specialist_batch_maximum"] == 20
+    assert config["reused_complete_dates"] == {}
+    assert config["run_root_prefix"] == "local/berkshire-top10-p3-agent-reserved20/batch-"
+
+    coverage = Team.Coverage._load_config(
+        Team.R.ROOT / config["coverage_config"]["path"]
+    )
+    assert coverage["active_scope_arm"] == "P3_PIT_DEFENSIVE_ONLY"
+    assert coverage["scope_sources"] == [coverage["candidate_release"]]
+
+    capital_path = Team.PROJECT / coverage["capital_protocol_source"]["path"]
+    capital = Team.R.parse_response(capital_path.read_bytes())
+    assert capital["freeze_dates"] == dates
+    assert capital["initial_capital_cny"] == "100000"
+    assert capital["maximum_positions"] == 5
+    assert capital["measurement_horizons_trading_days"] == [30, 60, 90, 120]

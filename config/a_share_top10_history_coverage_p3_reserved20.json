@@ -1,0 +1,40 @@
+{
+  "schema": "BerkshireTop10HistoryCoverageConfig.v1",
+  "approved_by": "user",
+  "approved_at": "2026-09-03",
+  "objective": "Audit the preregistered 20-date unchanged P3-252 scopes for complete no-outcome Berkshire Agent input coverage and execution-calendar readiness before paid dispatch.",
+  "scope_sources": [
+    {
+      "path": "docs/evaluation/2026-09-03-berkshire-p3-agent-reserved20/artifacts/p3-agent-scopes.json.gz",
+      "sha256": "031835a1a74b91a6a0810d14c27cb7428301303b65a2f13833b72cabb4a29a52"
+    }
+  ],
+  "candidate_release": {
+    "path": "docs/evaluation/2026-09-03-berkshire-p3-agent-reserved20/artifacts/p3-agent-scopes.json.gz",
+    "sha256": "031835a1a74b91a6a0810d14c27cb7428301303b65a2f13833b72cabb4a29a52"
+  },
+  "capital_protocol_source": {
+    "path": "third_party/ai-berkshire/config/a_share_top10_p3_agent_reserved20_capital_protocol.json",
+    "sha256": "21f87df5ab6d293679c5424338d61da100dd39ce863632bbfa3526027732abb7"
+  },
+  "expected_date_count": 20,
+  "active_scope_arm": "P3_PIT_DEFENSIVE_ONLY",
+  "operational_scope_minimum": 11,
+  "operational_scope_maximum": 64,
+  "specialist_batch_maximum": 20,
+  "specialist_role_count": 5,
+  "financial_calls_per_batch": 2,
+  "team_lead_calls_per_date": 1,
+  "research_list_maximum": 10,
+  "measurement_horizons_trading_days": [30, 60, 90, 120],
+  "maximum_exit_delay_trading_days": 5,
+  "output": "docs/evaluation/2026-09-03-berkshire-p3-agent-reserved20/coverage-audit.json",
+  "safety": {
+    "outcomes_read_for_selection": false,
+    "model_calls": 0,
+    "network_calls": 0,
+    "automatic_truncation": false,
+    "asv3_strategy_runtime": false,
+    "formal_purchase_enabled": false
+  }
+}

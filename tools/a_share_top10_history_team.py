@@ -463,12 +463,20 @@ def prepare(config_path: Path, index: int) -> dict[str, Any]:
         structured_contract_hashes=structured_contracts,
     )
     B._save(root / "authorization.json", auth)
+    coverage_path = (R.ROOT / str(config["coverage_config"]["path"])).resolve()
+    coverage_config = Coverage._load_config(coverage_path)
+    candidate_binding = coverage_config["candidate_release"]
+    candidate_path = (PROJECT / str(candidate_binding["path"])).resolve()
+    R.require(candidate_path.is_relative_to(PROJECT)
+              and candidate_path.is_file()
+              and R.file_hash(candidate_path) == candidate_binding["sha256"],
+              "HISTORY_TEAM_CANDIDATE_RELEASE_CHANGED")
     source_bindings = {
         "history_team_config": B._binding(config_path.resolve()),
         **{f"scope_{offset}": {"path": row["path"], "sha256": row["sha256"],
                                 "bytes": (PROJECT / row["path"]).stat().st_size}
            for offset, row in enumerate(bindings, 1)},
-        "candidate_release": B._binding(B.CANDIDATE_RELEASE),
+        "candidate_release": B._binding(candidate_path),
         "financial_policy": B._binding(B.FINANCIAL_POLICY),
         "v3_financial_source_config": B._binding(FINANCIAL_SOURCE_CONFIG),
     }

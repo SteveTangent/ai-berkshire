@@ -49,8 +49,9 @@ def _load_config(path: Path) -> dict[str, Any]:
               and value.get("active_scope_arm") in ACTIVE_SCOPE_ARMS
               and value.get("operational_scope_minimum") == 11
               and value.get("operational_scope_maximum") == 64
-              and value.get("specialist_batch_maximum") == 12
+              and value.get("specialist_batch_maximum") in (12, 20, 32)
               and value.get("specialist_role_count") == 5
+              and value.get("financial_calls_per_batch", 1) in (1, 2)
               and value.get("team_lead_calls_per_date") == 1
               and value.get("research_list_maximum") == 10,
               "HISTORY_COVERAGE_POLICY_CHANGED")
@@ -182,7 +183,10 @@ def audit(config_path: Path) -> dict[str, Any]:
                       for symbol in symbols if _price_gaps(companies[symbol])]
         all_price_gaps.extend({"date": day, **gap} for gap in price_gaps)
         batches = len(B._chunks(symbols, int(config["specialist_batch_maximum"])))
-        specialist_calls = batches * int(config["specialist_role_count"])
+        specialist_calls = batches * (
+            int(config["specialist_role_count"]) - 1
+            + int(config.get("financial_calls_per_batch", 1))
+        )
         total_specialist_calls += specialist_calls
         rows.append({
             "date": day,
@@ -197,6 +201,9 @@ def audit(config_path: Path) -> dict[str, Any]:
             "price_alpha_gap_count": len(price_gaps),
             "specialist_batches_per_role": batches,
             "estimated_specialist_calls": specialist_calls,
+            "financial_calls_per_batch": int(
+                config.get("financial_calls_per_batch", 1)
+            ),
             "estimated_team_lead_calls": int(config["team_lead_calls_per_date"]),
             "agent_input_ready": not price_gaps,
         })

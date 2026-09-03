@@ -1,0 +1,44 @@
+{
+  "schema": "BerkshireTop10HistoryTeamConfig.v3",
+  "approved_by": "user",
+  "approved_at": "2026-09-03",
+  "objective": "Run the current BerkshireStructuredResearch.v3 team directly over the unchanged preregistered P3-252 scopes, freeze each ordered Top10 before selected-security outcomes, then measure 30/60/90/120-session funded returns.",
+  "output_contract": "BerkshireStructuredResearch.v3",
+  "date_batches": [
+    ["20200507", "20200928", "20201103", "20201229", "20210127"],
+    ["20210210", "20210303", "20210728", "20220214", "20220726"],
+    ["20221221", "20230407", "20230510", "20231106", "20240930"],
+    ["20241202", "20241216", "20250205", "20250417", "20251030"]
+  ],
+  "reused_complete_dates": {},
+  "coverage_config": {
+    "path": "config/a_share_top10_history_coverage_p3_reserved20.json",
+    "sha256": "921891420e5e24f0376ed1e4e3885cb12efb5ba78592ea29ed6989da6984f5ce"
+  },
+  "run_root_prefix": "local/berkshire-top10-p3-agent-reserved20/batch-",
+  "active_scope_arm": "P3_PIT_DEFENSIVE_ONLY",
+  "operational_scope_minimum": 11,
+  "operational_scope_maximum": 64,
+  "specialist_batch_maximum": 20,
+  "maximum_dates_per_batch": 5,
+  "top_n": 10,
+  "agent": {
+    "model": "deepseek-v4-flash",
+    "maximum_concurrency": 2,
+    "retries": 0,
+    "fallback": false,
+    "maximum_calls_per_role_company_batch": 1
+  },
+  "historical_integrity": {
+    "issuer_and_calendar_masked": true,
+    "provider_receives_outcome_fields": false,
+    "hosted_model_pretraining_cannot_be_frozen": true,
+    "restricted_diagnostic_not_standalone_alpha_proof": true,
+    "freeze_before_selected_security_outcome_collection": true,
+    "single_source_financial_rows_are_labeled_not_independent": true,
+    "specialist_company_coverage_is_exact_ordered_and_not_a_shortlist": true,
+    "specialist_batching_changes_transport_capacity_only": true,
+    "p3_is_consumed_unchanged_without_fill_or_rerank": true
+  },
+  "formal_purchase_enabled": false
+}
