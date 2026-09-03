@@ -106,6 +106,36 @@ def test_empty_optional_comparisons_are_local_display_only_not_fabricated_growth
     assert not S.inspect(body, req)["machine_valid"]
 
 
+def test_cited_text_without_prior_is_audited_as_no_comparison_not_fake_yoy():
+    req, body = evidence_request(), example(evidence_request())
+    text_id = "C001.income.LATEST_PERIOD"
+    body["companies"][0]["facts"].append(text_id)
+    body["companies"][0]["comparisons"] = [
+        {"kind":"YOY", "current_id":text_id, "prior_id":None}
+    ]
+    original = copy.deepcopy(body)
+    inspection = S.inspect(body, req)
+    assert inspection["machine_valid"] and inspection["comparisons"] == []
+    assert "TEXT_FACT_WITHOUT_BASE_IS_NOT_A_COMPARISON" in codes(inspection)
+    report = S.render(body, req, [], inspection)
+    assert body == original and report["companies"][0]["comparisons"] == []
+    assert text_id in report["companies"][0]["facts"]
+
+
+@pytest.mark.parametrize("mutation", [
+    {"prior_id":"C001.roe_pct.FY-1"},
+    {"current_id":"C002.revenue_cny.FY0"},
+])
+def test_text_comparison_normalization_never_waives_paired_or_cross_company_errors(mutation):
+    req, body = evidence_request(), example(evidence_request())
+    text_id = "C001.income.LATEST_PERIOD"
+    body["companies"][0]["facts"].append(text_id)
+    comparison = {"kind":"YOY", "current_id":text_id, "prior_id":None}
+    comparison.update(mutation)
+    body["companies"][0]["comparisons"] = [comparison]
+    assert not S.inspect(body, req)["machine_valid"]
+
+
 @pytest.mark.parametrize("text", [
     "ROE约12%", "ROE大约12%", "ROE 约为 12%", "ROE：12.26％",
     "FY0的ROE仅0.44%，FY-1曾亏损", "FY0的ROE仅0.44%；FY-1曾亏损",

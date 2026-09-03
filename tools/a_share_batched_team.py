@@ -645,7 +645,8 @@ def prepare_coordination_amendment(root: Path) -> dict[str, Any]:
     if validator_fix is not None:
         auth["structured_validator_fix"] = validator_fix
     H.authorization_lineage(auth)
-    path = root / ("authorization.coordination." + R.file_hash(H.__file__)[:12] + ".json")
+    amendment_id = R.digest(auth)[:12]
+    path = root / ("authorization.coordination." + amendment_id + ".json")
     _save(path, auth)
     resolved_pre_dispatch = 0
     reservation_root = root / "reservations"
@@ -672,7 +673,7 @@ def prepare_coordination_amendment(root: Path) -> dict[str, Any]:
               "host_code_sha256": R.file_hash(H.__file__),
               "new_provider_allowance": 0, "prompt_or_economic_change": False}
     record_path = root / (
-        "coordination-amendment." + R.file_hash(H.__file__)[:12] + ".json"
+        "coordination-amendment." + amendment_id + ".json"
     )
     _save(record_path, record)
     return {**record, "record": str(record_path.relative_to(root)),

@@ -200,14 +200,48 @@ def issue(code, path, *, severity="ERROR", **context):
     return {"code":code, "path":path, "severity":severity, **context}
 
 
-def normalized_report(value):
-    """Omitted optional comparisons mean none supplied, not invented analysis."""
+def normalized_report(value, req=None, tool_results=()):
+    """Normalize only representations that cannot encode a comparison.
+
+    A cited text card with no prior endpoint is still useful evidence, but it
+    is not a YoY observation.  Treat that exact optional placeholder as an
+    empty comparison while preserving the source citation and original model
+    bytes.  Numeric, paired, unknown, cross-company and uncited endpoints keep
+    their normal hard validation.
+    """
     result, changes = copy.deepcopy(value), []
+    cards = ledger(req, tool_results) if req is not None else {}
     if isinstance(result, dict) and isinstance(result.get("companies"), list):
         for index, company in enumerate(result["companies"]):
             if isinstance(company, dict) and "comparisons" not in company:
                 company["comparisons"] = []
                 changes.append(issue("OMITTED_COMPARISONS_ARE_EMPTY", f"companies.{index}.comparisons", severity="WARNING"))
+            if not (req is not None and isinstance(company, dict)
+                    and isinstance(company.get("comparisons"), list)
+                    and isinstance(company.get("facts"), list)):
+                continue
+            kept = []
+            for offset, comparison in enumerate(company["comparisons"]):
+                current = comparison.get("current_id") if isinstance(comparison, dict) else None
+                card = cards.get(current) if isinstance(current, str) else None
+                text_without_base = (
+                    isinstance(comparison, dict)
+                    and comparison.get("kind") == "YOY"
+                    and comparison.get("prior_id") is None
+                    and current in company["facts"]
+                    and isinstance(card, dict)
+                    and card.get("company_id") == company.get("company_id")
+                    and card.get("kind") == "TEXT"
+                )
+                if text_without_base:
+                    changes.append(issue(
+                        "TEXT_FACT_WITHOUT_BASE_IS_NOT_A_COMPARISON",
+                        f"companies.{index}.comparisons.{offset}",
+                        severity="WARNING", evidence_id=current,
+                    ))
+                    continue
+                kept.append(comparison)
+            company["comparisons"] = kept
     return result, changes
 
 
@@ -426,7 +460,7 @@ def comparison_result(comparison, cid, req, cards):
 
 def inspect(value, req, tool_results=()):
     """Collect independent failures AFTER safe shape and identity verification."""
-    value, display_changes = normalized_report(value)
+    value, display_changes = normalized_report(value, req, tool_results)
     errors = shape_issues(value, shape(req))
     result = {"policy":POLICY, "issues":errors, "comparisons":[], "machine_valid":False,
               "prose_truth_certified":False, "material_review_required":True}
@@ -514,7 +548,7 @@ def render(value, req, tool_results, inspection):
     R.require(inspection["machine_valid"], "STRUCTURED_REPORT_INVALID")
     cards, reference_changes = reference_cards(value, req, tool_results)
     source_ids = {f["id"] for f in fact_view(req)}
-    report, display_changes = normalized_report(value)
+    report, display_changes = normalized_report(value, req, tool_results)
     report["display_normalizations"] = [*display_changes, *reference_changes]
     for company in report["companies"]:
         company["fact_section"] = []
