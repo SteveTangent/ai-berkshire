@@ -586,10 +586,10 @@ def _runtime_auth(
     path = authorization_file.resolve()
     R.require(path.is_relative_to(root) and path.is_file(), "RUNTIME_AUTH_OUTSIDE_BATCH_ROOT")
     auth = R.parse_response(path.read_bytes())
-    if auth.get("coordination_fix"):
+    if auth.get("coordination_fix") or auth.get("financial_scenario_recovery"):
         H.authorization_lineage(auth)
         reservation = reservation_dir.resolve() if reservation_dir is not None else root / "reservations"
-        R.require(reservation == root / "reservations", "COORDINATION_FIX_MUST_PRESERVE_RESERVATIONS")
+        R.require(reservation == root / "reservations", "CONTINUATION_MUST_PRESERVE_RESERVATIONS")
         return auth, reservation
     baseline = dict(frozen_auth)
     baseline.pop("display_normalization", None)
@@ -815,7 +815,13 @@ def repair_display_failures(root: Path, authorization_file: Path | None = None) 
     return {"repaired": repaired, "new_model_calls": 0}
 
 
-def _accept_structured_with_limitations(run: Path, role: str, reservation: Path) -> dict[str, Any]:
+def _accept_structured_with_limitations(
+    run: Path,
+    role: str,
+    reservation: Path,
+    *,
+    recovery: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
     """Complete V3's local gate without certifying model judgment as fact."""
     req = R.request(run, role)
     R.require(req.get("response_schema") == Structured.SCHEMA,
@@ -824,6 +830,7 @@ def _accept_structured_with_limitations(run: Path, role: str, reservation: Path)
     R.require(audit is not None and audit.get("machine_valid") is True
               and audit.get("error") == "MATERIAL_REVIEW_REQUIRED",
               "STRUCTURED_MACHINE_REVIEW_NOT_READY")
+    audit = cast(dict[str, Any], audit)
     review = Structured.review_template(audit["raw_hash"], req, audit["rendered_report"])
     review["reviewer"] = (
         "deterministic source-bound gate: fact IDs/calculations verified; "
@@ -841,7 +848,7 @@ def _accept_structured_with_limitations(run: Path, role: str, reservation: Path)
     _save(path, review)
     checked = R.revalidate(run, role, material_review=path)
     R.require(checked["valid"], checked.get("error") or "STRUCTURED_LIMITED_REVIEW_FAILED")
-    H._resolve_local_revalidation(reservation, run, role)
+    H._resolve_local_revalidation(reservation, run, role, recovery)
     return checked
 
 
@@ -943,6 +950,7 @@ def merge_specialists(root: Path) -> dict[str, Any]:
                     R.require(isinstance(parsed, dict)
                               and parsed.get("schema") == Structured.SCHEMA,
                               "BATCH_STRUCTURED_SPECIALIST_SCHEMA")
+                    parsed = cast(dict[str, Any], parsed)
                     companies.extend(parsed["companies"])
                 else:
                     companies.extend(rendered["companies"])

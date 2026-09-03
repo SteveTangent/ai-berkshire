@@ -138,7 +138,9 @@ def authorization_lineage(auth):
     allowed={R.digest(auth)}
     parent=auth.get("continuation_of")
     if parent is None:
-        R.require(not auth.get("tool_contract_recovery"),"RECOVERY_REQUIRES_PRIOR_AUTHORIZATION")
+        R.require(not auth.get("tool_contract_recovery")
+                  and not auth.get("financial_scenario_recovery"),
+                  "RECOVERY_REQUIRES_PRIOR_AUTHORIZATION")
         return allowed
     path=(R.ROOT/parent["path"]).resolve()
     R.require(path.is_relative_to(R.ROOT/"local") and R.file_hash(path)==parent["sha256"],"PRIOR_AUTHORIZATION_CHANGED")
@@ -206,11 +208,29 @@ def authorization_lineage(auth):
     for key in ("model_id","endpoint","freeze_times","input_hashes","workers","retries","fallback",
                 "max_completion_tokens","max_prompt_tokens","max_tool_rounds","max_cost_usd","cost_ceiling_removed_by_user","authorized_roles","display_normalization"):
         R.require(auth.get(key)==old.get(key),"RECOVERY_CANNOT_CHANGE_BATCH_SCOPE")
-    recovery=auth.get("tool_contract_recovery",{})
-    R.require(recovery.get("approved") is True and recovery.get("approved_by")=="user"
-              and recovery.get("max_new_requests")==2,"EXPLICIT_TOOL_RECOVERY_REQUIRED")
-    for key,extra in (("max_requests",2),("max_input_tokens",2*old["max_prompt_tokens"]),
-                      ("max_output_tokens",2*old["max_completion_tokens"])):
+    tool_recovery=auth.get("tool_contract_recovery")
+    scenario_recovery=auth.get("financial_scenario_recovery")
+    R.require((tool_recovery is None) != (scenario_recovery is None),
+              "EXACTLY_ONE_RECOVERY_KIND_REQUIRED")
+    if tool_recovery is not None:
+        recovery=tool_recovery
+        R.require(recovery.get("approved") is True and recovery.get("approved_by")=="user"
+                  and recovery.get("max_new_requests")==2,"EXPLICIT_TOOL_RECOVERY_REQUIRED")
+        additional=2
+    else:
+        recovery=scenario_recovery
+        R.require(recovery.get("schema")=="BerkshireFinancialScenarioRecovery.v1"
+                  and recovery.get("approved") is True
+                  and recovery.get("approved_by")=="user"
+                  and recovery.get("role")=="financial-analyst"
+                  and recovery.get("max_new_requests")==2
+                  and recovery.get("additional_budget_requests")==1
+                  and recovery.get("outcomes_read") is False,
+                  "EXPLICIT_FINANCIAL_SCENARIO_RECOVERY_REQUIRED")
+        additional=1
+    for key,extra in (("max_requests",additional),
+                      ("max_input_tokens",additional*old["max_prompt_tokens"]),
+                      ("max_output_tokens",additional*old["max_completion_tokens"])):
         R.require(auth[key]==old[key]+extra,"RECOVERY_ALLOWANCE_CHANGED")
     R.require(auth.get("host_code_sha256")==R.file_hash(__file__),"RECOVERY_HOST_CHANGED_AFTER_APPROVAL")
     allowed.add(R.digest(old))
@@ -290,10 +310,20 @@ def _resolve_local_revalidation(directory, run_dir, role, recovery=None):
         if record["run_dir"] != str(Path(run_dir).resolve()) or record["role"] != role:
             continue
         matched += 1
-        count=sum(R.parse_response(p.read_bytes()).get("recovery_hash")==R.digest(recovery)
-                  for p in Path(run_dir).glob("provider/*/attempt.json")) if recovery else 0
+        count=sum(
+            R.parse_response(p.read_bytes()).get("recovery_hash")==R.digest(recovery)
+            or R.parse_response(p.read_bytes()).get("financial_scenario_recovery_hash")
+                ==R.digest(recovery)
+            for p in Path(run_dir).glob("provider/*/attempt.json")
+        ) if recovery else 0
+        resolution=(
+            "USER_AUTHORIZED_FINANCIAL_SCENARIO_CONTINUATION"
+            if recovery and recovery.get("schema")=="BerkshireFinancialScenarioRecovery.v1"
+            else "USER_AUTHORIZED_TOOL_CONTRACT_CONTINUATION"
+            if recovery else "LOCAL_REVALIDATION_OF_SAVED_RESPONSE"
+        )
         R._write_new(path.with_suffix(".resolved"), {
-            "resolution":"USER_AUTHORIZED_TOOL_CONTRACT_CONTINUATION" if recovery else "LOCAL_REVALIDATION_OF_SAVED_RESPONSE",
+            "resolution":resolution,
             "new_provider_requests":count,"recovery_hash":R.digest(recovery) if recovery else None,
             "pause_sha256":R.file_hash(path), "raw_sha256":R.file_hash(Path(run_dir)/(role+".raw"))})
     R.require(matched > 0, "LOCAL_RECOVERY_PAUSE_NOT_FOUND")
@@ -517,9 +547,29 @@ def prepare_fixed_financial(run_dir, req, spec):
     return results
 
 
-def calculate_saved_scenarios(run_dir, req, spec, preliminary):
+def _financial_scenario_plan_path(run_dir):
+    run = Path(run_dir).resolve()
+    original = run / "financial-analyst.scenarios.raw"
+    pointer = run / "financial-analyst.scenario-plan-active.json"
+    if not pointer.exists():
+        return original
+    record = R.parse_response(pointer.read_bytes())
+    R.require(record.get("schema") == "BerkshireFinancialScenarioPlanPointer.v1"
+              and record.get("request_hash") == R.request(run, "financial-analyst")["request_hash"]
+              and record.get("original_path") == original.name
+              and original.is_file()
+              and R.file_hash(original) == record.get("original_sha256"),
+              "FINANCIAL_SCENARIO_POINTER_INVALID")
+    active = (run / str(record.get("active_path", ""))).resolve()
+    R.require(active.parent == run and active.is_file()
+              and R.file_hash(active) == record.get("active_sha256"),
+              "FINANCIAL_SCENARIO_POINTER_CHANGED")
+    return active
+
+
+def calculate_saved_scenarios(run_dir, req, spec, preliminary, *, plan_path=None):
     """Replay saved assumption bytes locally. Missing judgments stay missing."""
-    path = Path(run_dir) / "financial-analyst.scenarios.raw"
+    path = Path(plan_path) if plan_path is not None else _financial_scenario_plan_path(run_dir)
     raw = path.read_bytes()
     R.verify_provider_response(run_dir, req["role"], req, raw)
     value = R.parse_response(raw)
@@ -545,7 +595,7 @@ def fixed_financial_results(run_dir, req, spec):
     directory = _financial_directory(run_dir, req)
     records = [R.parse_response(p.read_bytes()) for p in sorted(directory.glob("*.calc.json"))]
     results, arguments_by_company = [], {}
-    plan_path = Path(run_dir) / "financial-analyst.scenarios.raw"
+    plan_path = _financial_scenario_plan_path(run_dir)
     if any(r.get("arguments", {}).get("operation") == "three_scenario" for r in records):
         raw = plan_path.read_bytes()
         R.verify_provider_response(run_dir, req["role"], req, raw)
@@ -767,6 +817,83 @@ def tool_recovery_context(auth, spec, req, run_dir, role):
     return recovery,messages,attempt["round"]+1
 
 
+def financial_scenario_recovery_context(auth, spec, req, run_dir, role):
+    """Resume one failed financial assumption phase without replacing its bytes."""
+    recovery=auth.get("financial_scenario_recovery")
+    if not recovery:
+        return None
+    run=Path(run_dir).resolve()
+    target=(R.ROOT/str(recovery.get("run_dir", ""))).resolve()
+    if role != recovery.get("role") or run != target:
+        return None
+    R.require(role=="financial-analyst"
+              and req["request_hash"]==recovery.get("request_hash")
+              and recovery.get("approved") is True
+              and recovery.get("approved_by")=="user"
+              and recovery.get("max_new_requests")==2
+              and recovery.get("additional_budget_requests")==1
+              and recovery.get("outcomes_read") is False,
+              "FINANCIAL_SCENARIO_RECOVERY_SCOPE_MISMATCH")
+    source_files=recovery.get("source_files_sha256", {})
+    R.require(isinstance(source_files,dict) and bool(source_files),
+              "FINANCIAL_SCENARIO_RECOVERY_SOURCES_REQUIRED")
+    for relative,sha in source_files.items():
+        path=(run/relative).resolve()
+        R.require(path.is_relative_to(run) and path.is_file()
+                  and R.file_hash(path)==sha,
+                  "FINANCIAL_SCENARIO_RECOVERY_SOURCE_CHANGED")
+    original=run/"financial-analyst.scenarios.raw"
+    audit_path=(run/str(recovery["scenario_audit_path"])).resolve()
+    R.require(original.is_file()
+              and R.file_hash(original)==recovery["source_scenario_sha256"]
+              and audit_path.parent.is_relative_to(run)
+              and R.file_hash(audit_path)==recovery["scenario_audit_sha256"],
+              "FINANCIAL_SCENARIO_RECOVERY_DIAGNOSIS_CHANGED")
+    audit=R.parse_response(audit_path.read_bytes())
+    issues=audit.get("issues")
+    R.require(isinstance(issues,list) and issues
+              and all(item.get("code")=="SCENARIO_ASSUMPTIONS_REQUIRED"
+                      for item in issues),
+              "FINANCIAL_SCENARIO_RECOVERY_WRONG_FAILURE")
+    call_id=str(recovery.get("failed_call_id", ""))
+    call_dir=run/"provider"/call_id
+    attempt=R.parse_response((call_dir/"attempt.json").read_bytes())
+    envelope=R.parse_response((call_dir/"response.raw").read_bytes())
+    old_request=R.parse_response((call_dir/"request.json").read_bytes())
+    choices=envelope.get("choices")
+    R.require(attempt.get("role")==role
+              and attempt.get("request_hash")==req["request_hash"]
+              and attempt.get("round")==0
+              and envelope.get("model")==MODEL
+              and isinstance(choices,list) and len(choices)==1
+              and choices[0].get("finish_reason")=="stop"
+              and choices[0].get("message",{}).get("content")==original.read_text(encoding="utf-8"),
+              "FINANCIAL_SCENARIO_RECOVERY_PROVIDER_SOURCE_INVALID")
+    messages=[dict(item) for item in old_request["messages"]]
+    messages.append(dict(choices[0]["message"]))
+    messages.append({"role":"user","content":json.dumps({
+        "task":"Correct only the diagnosed financial scenario contract violation. Return the complete financial assumption JSON for the exact same comparison_scope.",
+        "diagnosis":recovery["instruction"],
+        "requirements":[
+            "Every company with positive EPS must be APPLICABLE with years 1..3 and named bull/base/bear scenarios.",
+            "An extreme or unhelpful current PE is a risk to explain, not permission to omit the required hypotheses.",
+            "Use only the same frozen anonymous evidence. Do not add companies, dates, identities, outcomes or live knowledge."
+        ],
+        "source_scenario_sha256":recovery["source_scenario_sha256"],
+    },ensure_ascii=False)})
+    directory=run/"recovery"/R.digest(recovery)
+    directory.mkdir(parents=True,exist_ok=True,mode=0o700)
+    _save_or_verify(directory/"context.json",{
+        "messages":messages,
+        "source_files_sha256":source_files,
+        "original_requests_resent":0,
+        "request_hash":req["request_hash"],
+        "recovery_hash":R.digest(recovery),
+    })
+    check_prompt_identity(spec,json.dumps(messages,ensure_ascii=False))
+    return recovery,messages,attempt["round"]+1
+
+
 def run_role(run_dir, role, auth, reservation_dir, token, *, opener=None, correction=None):
     run_dir = Path(run_dir)
     meta, spec, _ = R._load(run_dir)
@@ -837,6 +964,7 @@ def run_role(run_dir, role, auth, reservation_dir, token, *, opener=None, correc
             "diagnosis":correction["instruction"], "source_raw_sha256":correction["source_raw_sha256"],
             "previous_response":R.parse_response(source.read_bytes())}, ensure_ascii=False)})
     recovery=None
+    scenario_recovery=None
     first_round,last_round=0,auth["max_tool_rounds"]
     preliminary = []
     if structured:
@@ -860,6 +988,13 @@ def run_role(run_dir, role, auth, reservation_dir, token, *, opener=None, correc
     if context:
         recovery,messages,first_round=context
         last_round=first_round+recovery["max_new_requests"]-1
+    scenario_context=financial_scenario_recovery_context(
+        auth,spec,req,run_dir,role
+    )
+    if scenario_context:
+        R.require(context is None,"MULTIPLE_RECOVERY_CONTEXTS_FORBIDDEN")
+        scenario_recovery,messages,first_round=scenario_context
+        last_round=first_round+scenario_recovery["max_new_requests"]-1
     client = opener or urllib.request.build_opener(NoRedirect())
     for round_number in range(first_round,last_round+1):
         call_id = R.digest({"request":req["request_hash"], "messages":messages, "round":round_number})
@@ -873,16 +1008,27 @@ def run_role(run_dir, role, auth, reservation_dir, token, *, opener=None, correc
             R.require((call_dir / "response.raw").exists(), "AMBIGUOUS_PROVIDER_ATTEMPT_NO_RETRY")
             _save_or_verify(call_dir / "request.json", payload)
         else:
-            R.require(not local_recovery_only or recovery is not None or correction is not None,"PAUSED_BATCH_REQUIRES_EXPLICIT_NEW_REQUEST_AUTHORIZATION")
+            R.require(not local_recovery_only or recovery is not None
+                      or scenario_recovery is not None or correction is not None,
+                      "PAUSED_BATCH_REQUIRES_EXPLICIT_NEW_REQUEST_AUTHORIZATION")
             if recovery:
                 used=sum(R.parse_response(p.read_bytes()).get("recovery_hash")==R.digest(recovery)
                          for p in run_dir.glob("provider/*/attempt.json"))
                 R.require(used<recovery["max_new_requests"],"MANUAL_RECOVERY_REQUEST_LIMIT")
+            if scenario_recovery:
+                used=sum(
+                    R.parse_response(p.read_bytes()).get("financial_scenario_recovery_hash")
+                    ==R.digest(scenario_recovery)
+                    for p in run_dir.glob("provider/*/attempt.json")
+                )
+                R.require(used<scenario_recovery["max_new_requests"],
+                          "FINANCIAL_SCENARIO_RECOVERY_REQUEST_LIMIT")
             reservation = reserve(reservation_dir, auth, call_id, prompt_bound)
             call_dir.mkdir(parents=True, mode=0o700)
             R._write_new(call_dir / "attempt.json", {**reservation,"request_hash":req["request_hash"],
                          "role":role,"round":round_number,"model_id":MODEL,"endpoint":ENDPOINT,
                          "host_code_sha256":R.file_hash(__file__),"recovery_hash":R.digest(recovery) if recovery else None,
+                         "financial_scenario_recovery_hash":R.digest(scenario_recovery) if scenario_recovery else None,
                          "same_source_correction_hash":R.digest(correction) if correction else None})
             R._write_new(call_dir / "request.json", payload)  # No Authorization header / token.
         try:
@@ -936,11 +1082,35 @@ def run_role(run_dir, role, auth, reservation_dir, token, *, opener=None, correc
             content = message.get("content")
             R.require(isinstance(content,str), "PROVIDER_CONTENT_MISSING")
             check_prompt_identity(spec, content)
-            if structured and role == "financial-analyst" and round_number == 0:
-                _save_or_verify(run_dir / "financial-analyst.scenarios.raw", content.encode())
+            assumption_round=(round_number==0 and scenario_recovery is None) or (
+                scenario_recovery is not None and round_number==first_round
+            )
+            if structured and role == "financial-analyst" and assumption_round:
+                if scenario_recovery is None:
+                    scenario_path=run_dir/"financial-analyst.scenarios.raw"
+                else:
+                    scenario_path=run_dir/(
+                        "financial-analyst.scenarios.corrected."
+                        +R.digest(scenario_recovery)+".raw"
+                    )
+                _save_or_verify(scenario_path, content.encode())
                 R.require(choice.get("finish_reason") == "stop", "PROVIDER_OUTPUT_NOT_FINISHED")
-                scenarios = calculate_saved_scenarios(run_dir, req, spec, preliminary)
-                if local_recovery_only:
+                scenarios = calculate_saved_scenarios(
+                    run_dir,req,spec,preliminary,plan_path=scenario_path
+                )
+                if scenario_recovery is not None:
+                    original=run_dir/"financial-analyst.scenarios.raw"
+                    _save_or_verify(run_dir/"financial-analyst.scenario-plan-active.json",{
+                        "schema":"BerkshireFinancialScenarioPlanPointer.v1",
+                        "request_hash":req["request_hash"],
+                        "original_path":original.name,
+                        "original_sha256":R.file_hash(original),
+                        "active_path":scenario_path.name,
+                        "active_sha256":R.file_hash(scenario_path),
+                        "recovery_sha256":R.digest(scenario_recovery),
+                        "outcomes_read":False,
+                    })
+                if local_recovery_only and scenario_recovery is None:
                     _resolve_validated_transport_phase(
                         reservation_dir, run_dir, role, call_dir
                     )
@@ -959,7 +1129,9 @@ def run_role(run_dir, role, auth, reservation_dir, token, *, opener=None, correc
             audit=revalidate_authorized_response(run_dir,role,auth)
             R.require(audit["valid"], audit["error"] or "RESPONSE_VALIDATION_FAILED")
             if local_recovery_only:
-                _resolve_local_revalidation(reservation_dir,run_dir,role,recovery)
+                _resolve_local_revalidation(
+                    reservation_dir,run_dir,role,recovery or scenario_recovery
+                )
             return {"role":role,"status":"VALIDATED_FROM_SAVED_BYTES" if replay else "VALIDATED",
                     "final_response_resent":False}
         except Exception as exc:

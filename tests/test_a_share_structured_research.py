@@ -12,6 +12,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import a_share_top10_research as R
 import a_share_flash_host as H
+import a_share_batched_team as B
 import a_share_research_output as O
 import a_share_structured_research as S
 from test_a_share_flash_host import real_contract, auth  # noqa: F401 - shared legacy fixture
@@ -437,6 +438,111 @@ def test_missing_scenario_company_stops_after_one_call_with_saved_response(struc
     assert client.calls == 1  # Only saved bytes were re-examined; no network retry.
 
 
+def scenario_recovery_fixture(structured_run):
+    spec, run, root = structured_run
+    role = "financial-analyst"
+    affected = spec["comparison_scope"][-1]
+
+    def omit_positive_eps(body, final):
+        if final:
+            return
+        row = next(item for item in body["companies"] if item["company_id"] == affected)
+        row.update(status="NOT_APPLICABLE", years=None, scenarios=None,
+                   rationale="Fictional model mistake: extreme PE was treated as not applicable.")
+
+    baseline = approval_for(spec, run)
+    client = FakeStructured(run, role, mutate=omit_positive_eps)
+    with pytest.raises(R.ContractError, match="SCENARIO_PLAN_INVALID"):
+        H.run_role(run, role, baseline, root / "budget", "NOT_A_KEY", opener=client)
+    assert client.calls == 1
+
+    original = run / "financial-analyst.scenarios.raw"
+    audit_path = sorted(H._financial_directory(run, R.request(run, role)).glob("scenarios.audit.*.json"))[-1]
+    attempt_path = next((run / "provider").glob("*/attempt.json"))
+    call_dir = attempt_path.parent
+    source_paths = [original, audit_path, attempt_path, call_dir / "request.json",
+                    call_dir / "response.raw", call_dir / "usage.json",
+                    *sorted(call_dir.glob("failure.*.json"))]
+    recovery = {
+        "schema":"BerkshireFinancialScenarioRecovery.v1", "approved":True,
+        "approved_by":"user", "role":role, "run_dir":str(run.relative_to(R.ROOT)),
+        "request_hash":R.request(run, role)["request_hash"],
+        "failed_call_id":call_dir.name,
+        "source_scenario_sha256":R.file_hash(original),
+        "scenario_audit_path":str(audit_path.relative_to(run)),
+        "scenario_audit_sha256":R.file_hash(audit_path),
+        "affected_company_ids":[affected],
+        "instruction":"Correct the one diagnosed positive-EPS omission.",
+        "source_files_sha256":{
+            str(path.relative_to(run)):R.file_hash(path) for path in source_paths
+        },
+        "max_new_requests":2, "additional_budget_requests":1,
+        "automatic_retry":False, "fallback":False, "outcomes_read":False,
+    }
+    baseline_path = root / "authorization.json"
+    R._write_new(baseline_path, baseline)
+    continuation = copy.deepcopy(baseline)
+    continuation.update(
+        continuation_of={"path":str(baseline_path.relative_to(R.ROOT)),
+                         "sha256":R.file_hash(baseline_path)},
+        financial_scenario_recovery=recovery,
+        host_code_sha256=R.file_hash(H.__file__),
+        max_requests=baseline["max_requests"] + 1,
+        max_input_tokens=baseline["max_input_tokens"] + baseline["max_prompt_tokens"],
+        max_output_tokens=baseline["max_output_tokens"] + baseline["max_completion_tokens"],
+    )
+    continuation_path = root / "authorization.financial-scenario-recovery.json"
+    R._write_new(continuation_path, continuation)
+    return spec, run, root, baseline, continuation, continuation_path, recovery, original
+
+
+def test_financial_scenario_recovery_preserves_failure_and_uses_two_bound_calls(structured_run):
+    spec, run, root, baseline, continuation, continuation_path, recovery, original = (
+        scenario_recovery_fixture(structured_run)
+    )
+    original_hash = R.file_hash(original)
+    H.validate_authorization(continuation, spec)
+    runtime, reservation = B._runtime_auth(
+        root, baseline, continuation_path, root / "reservations"
+    )
+    assert runtime == continuation and reservation == root / "reservations"
+
+    client = FakeStructured(run, "financial-analyst")
+    with pytest.raises(R.ContractError, match="MATERIAL_REVIEW_REQUIRED"):
+        H.run_role(run, "financial-analyst", continuation, root / "budget",
+                   "NOT_A_KEY", opener=client)
+    assert client.calls == 2
+    assert R.file_hash(original) == original_hash
+    pointer = R.parse_response((run / "financial-analyst.scenario-plan-active.json").read_bytes())
+    assert pointer["original_sha256"] == original_hash
+    assert pointer["active_sha256"] != original_hash
+    assert H._financial_scenario_plan_path(run).name == pointer["active_path"]
+
+    assert review_synthetic(run, "financial-analyst")["valid"]
+    H._resolve_local_revalidation(root / "budget", run, "financial-analyst", recovery)
+    assert not H._pending_pauses(root / "budget")
+    resolution = R.parse_response(next((root / "budget" / "pauses").glob("*.resolved")).read_bytes())
+    assert resolution["resolution"] == "USER_AUTHORIZED_FINANCIAL_SCENARIO_CONTINUATION"
+    assert resolution["new_provider_requests"] == 2
+
+
+def test_financial_scenario_recovery_is_source_bound_and_does_not_capture_other_roles(structured_run):
+    spec, run, root, _, continuation, _, recovery, _ = scenario_recovery_fixture(structured_run)
+    other = R.NATIVE_ROLES[0]
+    assert H.financial_scenario_recovery_context(
+        continuation, spec, R.request(run, other), run, other
+    ) is None
+
+    bad = copy.deepcopy(continuation)
+    key = next(iter(bad["financial_scenario_recovery"]["source_files_sha256"]))
+    bad["financial_scenario_recovery"]["source_files_sha256"][key] = "0" * 64
+    client = FakeStructured(run, "financial-analyst")
+    with pytest.raises(R.ContractError, match="FINANCIAL_SCENARIO_RECOVERY_SOURCE_CHANGED"):
+        H.run_role(run, "financial-analyst", bad, root / "budget",
+                   "NOT_A_KEY", opener=client)
+    assert client.calls == 0
+
+
 @pytest.mark.parametrize("stage", ["validator", "renderer"])
 def test_validator_fix_replays_paid_final_with_zero_new_requests(structured_run, stage):
     spec, run, root = structured_run
@@ -462,8 +568,8 @@ def test_interrupted_between_financial_phases_reuses_plan_not_a_second_assumptio
     client = FakeStructured(run, "financial-analyst")
     approval = approval_for(spec, run)
     original = H.calculate_saved_scenarios
-    def interrupted(*args):
-        original(*args)
+    def interrupted(*args, **kwargs):
+        original(*args, **kwargs)
         raise SystemExit("simulated process interruption BEFORE next reservation")
     with patch.object(H, "calculate_saved_scenarios", side_effect=interrupted), pytest.raises(SystemExit):
         H.run_role(run, "financial-analyst", approval, root / "budget", "NOT_A_KEY", opener=client)
