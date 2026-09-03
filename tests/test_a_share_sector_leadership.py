@@ -132,6 +132,23 @@ def test_factor_and_macd_are_annotations_not_selection_gates():
     assert result["factor_confirmation_is_not_validated_alpha"] is True
 
 
+def test_unclassified_native_price_does_not_bias_classified_market_breadth():
+    evidence, context = fixture()
+    days = [row["trade_date"] for row in context["benchmark_bars"]]
+    evidence["records"].append(record("U1", roe=20))
+    context["universe_bars"]["U1"] = bars(days, -0.04, -0.03)
+
+    result = S.build_sector_leadership(evidence, context, policy())
+
+    assert result["market"]["breadth_covered_count"] == 6
+    assert result["coverage"]["industry_classified_count"] == 6
+    assert result["coverage"]["current_price_covered_count"] == 7
+    assert result["coverage"]["return120_history_covered_count"] == 7
+    assert result["coverage"]["drawdown252_history_covered_count"] == 7
+    company = next(row for row in result["companies"] if row["symbol"] == "U1")
+    assert company["research_disposition"] == "DEFER_DATA_GAP"
+
+
 def test_future_bar_is_rejected():
     evidence, context = fixture()
     future = deepcopy(context["universe_bars"]["S1A"][-1])

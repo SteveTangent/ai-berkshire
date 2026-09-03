@@ -41,7 +41,7 @@
   },
   "data_quality": {
     "minimum_industry_coverage": "0.95",
-    "minimum_market_price_coverage": "0.90",
+    "minimum_market_factor_history_coverage": "0.90",
     "formal_industry_scheme": "SW2021_L1",
     "formal_sector_price_method": "PUBLISHED_INDUSTRY_INDEX"
   },

@@ -129,7 +129,7 @@ def test_unclassified_native_stays_in_n0_without_entering_industry_arms():
     assert result["c0_target_industries"] == ["10", "20"]
 
 
-def test_context_preserves_missing_industry_and_price_as_explicit_gaps():
+def test_context_loads_native_price_without_imputing_missing_industry():
     current = date(2024, 1, 2)
     sessions = []
     while len(sessions) < 321:
@@ -155,7 +155,8 @@ def test_context_preserves_missing_industry_and_price_as_explicit_gaps():
         connection.executemany(
             "insert into strategy_bars values (?, ?, ?, ?)",
             [
-                ("600001.SH", day, 10 + index / 100, "qfq")
+                (symbol, day, base + index / 100, "qfq")
+                for symbol, base in (("600001.SH", 10), ("600002.SH", 20))
                 for index, day in enumerate(sessions)
             ],
         )
@@ -181,7 +182,7 @@ def test_context_preserves_missing_industry_and_price_as_explicit_gaps():
         )
 
     assert set(context["industry_by_symbol"]) == {"600001.SH"}
-    assert set(context["universe_bars"]) == {"600001.SH"}
+    assert set(context["universe_bars"]) == {"600001.SH", "600002.SH"}
 
 
 def test_source_hash_drift_is_rejected():

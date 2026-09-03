@@ -112,6 +112,10 @@ def build_pit_sector_context(
 ) -> dict[str, Any]:
     """Load only price and classification observations available by freeze_date."""
     require(
+        all(isinstance(symbol, str) and _is_main_board(symbol) for symbol in native_symbols),
+        "CANDIDATE_CONTEXT_NATIVE_SYMBOL_INVALID",
+    )
+    require(
         str(snapshot.get("available_from") or "") <= freeze_date
         and str(snapshot.get("published_at") or "") <= freeze_date,
         "CANDIDATE_CONTEXT_FUTURE_INDUSTRY_SNAPSHOT",
@@ -144,7 +148,10 @@ def build_pit_sector_context(
         )
         first_day = str(benchmark_rows[0]["trade_date"])
         universe_bars: dict[str, list[dict[str, Any]]] = {}
-        symbols = sorted(industry)
+        # Industry snapshots can legitimately lag newly listed companies. Load
+        # prices for native Berkshire candidates too, but keep industry missing
+        # until an observed point-in-time snapshot supplies it.
+        symbols = sorted(set(industry) | native_symbols)
         for start in range(0, len(symbols), 300):
             chunk = symbols[start : start + 300]
             marks = ",".join("?" for _ in chunk)

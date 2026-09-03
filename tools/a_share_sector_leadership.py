@@ -126,7 +126,7 @@ def validate_policy(value: Any) -> dict[str, Any]:
         market["breadth_midpoint"], sector["breadth_midpoint"],
         defensive["maximum_downside_capture"],
         quality["minimum_industry_coverage"],
-        quality["minimum_market_price_coverage"],
+        quality["minimum_market_factor_history_coverage"],
     ):
         _number(raw, "SECTOR_POLICY_NUMBER_INVALID")
     require(
@@ -335,9 +335,14 @@ def build_sector_leadership(
         stock_series[symbol] = values
         stock_metrics[symbol] = _stock_metrics(values, benchmark, rules)
     breadth_window = rules["market_regime"]["breadth_window_sessions"]
+    # Unclassified native candidates may have valid prices, but adding only that
+    # quality-screened subset to the broad-market denominator would bias breadth.
     breadth_known = [
-        item for item in stock_metrics.values()
-        if item["last_close"] is not None and item["ma60"] is not None
+        stock_metrics[symbol]
+        for symbol in industry
+        if symbol in stock_metrics
+        and stock_metrics[symbol]["last_close"] is not None
+        and stock_metrics[symbol]["ma60"] is not None
     ]
     market_breadth = (
         sum(item["last_close"] > item["ma60"] for item in breadth_known) / len(breadth_known)
@@ -586,20 +591,54 @@ def build_sector_leadership(
         scope_status = "READY"
     eligible_symbols = {str(record["symbol"]) for record in financial_records}
     industry_coverage = len(eligible_symbols.intersection(industry)) / len(eligible_symbols) if eligible_symbols else 0.0
-    price_covered_symbols = {
+    current_price_covered_symbols = {
+        symbol
+        for symbol, metrics in stock_metrics.items()
+        if metrics["last_close"] is not None
+    }
+    return120_history_covered_symbols = {
+        symbol
+        for symbol, metrics in stock_metrics.items()
+        if metrics["returns"]["120"] is not None
+    }
+    drawdown252_history_covered_symbols = {
+        symbol
+        for symbol, metrics in stock_metrics.items()
+        if metrics["max_drawdown252"] is not None
+    }
+    factor_history_covered_symbols = {
         symbol
         for symbol, metrics in stock_metrics.items()
         if metrics["returns"]["120"] is not None
         and metrics["max_drawdown252"] is not None
     }
-    price_coverage = len(eligible_symbols.intersection(price_covered_symbols)) / len(eligible_symbols) if eligible_symbols else 0.0
+    def eligible_coverage(symbols: set[str]) -> tuple[int, float]:
+        count = len(eligible_symbols.intersection(symbols))
+        return count, count / len(eligible_symbols) if eligible_symbols else 0.0
+
+    current_price_count, current_price_coverage = eligible_coverage(
+        current_price_covered_symbols
+    )
+    return120_count, return120_coverage = eligible_coverage(
+        return120_history_covered_symbols
+    )
+    drawdown252_count, drawdown252_coverage = eligible_coverage(
+        drawdown252_history_covered_symbols
+    )
+    factor_history_count, factor_history_coverage = eligible_coverage(
+        factor_history_covered_symbols
+    )
     quality = _mapping(rules["data_quality"], "SECTOR_QUALITY_POLICY_INVALID")
     formal_data_ready = bool(
         classification["point_in_time"] is True
         and classification["scheme"] == quality["formal_industry_scheme"]
         and sector_price_method == quality["formal_sector_price_method"]
         and industry_coverage >= _number(quality["minimum_industry_coverage"], "INDUSTRY_COVERAGE_LIMIT")
-        and price_coverage >= _number(quality["minimum_market_price_coverage"], "PRICE_COVERAGE_LIMIT")
+        and factor_history_coverage
+        >= _number(
+            quality["minimum_market_factor_history_coverage"],
+            "PRICE_HISTORY_COVERAGE_LIMIT",
+        )
     )
     result = {
         "schema_version": OUTPUT_SCHEMA,
@@ -623,8 +662,14 @@ def build_sector_leadership(
             "native_eligible_count": len(eligible_symbols),
             "industry_classified_count": len(eligible_symbols.intersection(industry)),
             "industry_coverage": industry_coverage,
-            "market_price_covered_count": len(eligible_symbols.intersection(price_covered_symbols)),
-            "market_price_coverage": price_coverage,
+            "current_price_covered_count": current_price_count,
+            "current_price_coverage": current_price_coverage,
+            "return120_history_covered_count": return120_count,
+            "return120_history_coverage": return120_coverage,
+            "drawdown252_history_covered_count": drawdown252_count,
+            "drawdown252_history_coverage": drawdown252_coverage,
+            "market_factor_history_covered_count": factor_history_count,
+            "market_factor_history_coverage": factor_history_coverage,
         },
         "sectors": [sector_rows[code] for code in sorted(sector_rows)],
         "companies": company_rows,
