@@ -36,3 +36,20 @@ def test_coverage_allows_smd_and_p3_only():
         "L0_ALL_CURRENT_SMD",
         "P3_PIT_DEFENSIVE_ONLY",
     }
+
+
+def test_strict78_coverage_is_top10_only_and_zero_model():
+    config = Coverage._load_config(
+        Coverage.R.ROOT / "config/a_share_top10_history_coverage_p3_strict78.json"
+    )
+    assert config["expected_date_count"] == 78
+    assert config["active_scope_arm"] == "P3_PIT_DEFENSIVE_ONLY"
+    assert config["research_list_maximum"] == 10
+    assert config["safety"]["model_calls"] == 0
+    assert config["safety"]["outcomes_read_for_selection"] is False
+
+
+def test_coverage_audit_digest_excludes_creation_time():
+    first = {"schema": "x", "created_at": "first", "date_count": 78}
+    second = {"schema": "x", "created_at": "second", "date_count": 78}
+    assert Coverage._audit_digest(first) == Coverage._audit_digest(second)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit 20-date Berkshire Agent inputs without outcomes, models or network."""
+"""Audit a frozen Berkshire Agent date set without outcomes, models or network."""
 from __future__ import annotations
 
 import argparse
@@ -32,6 +32,14 @@ def _compact_sha256(value: Any) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+def _audit_digest(value: Mapping[str, Any]) -> str:
+    """Hash reproducible audit content, not run-local creation metadata."""
+    return R.digest({
+        key: item for key, item in value.items()
+        if key not in {"created_at", "audit_sha256"}
+    })
+
+
 def _project_path(relative: str, *, kind: str) -> Path:
     path = (PROJECT / relative).resolve()
     R.require(path.is_relative_to(PROJECT), kind + "_OUTSIDE_PROJECT")
@@ -45,7 +53,8 @@ def _load_config(path: Path) -> dict[str, Any]:
     value = R.parse_response(path.read_bytes())
     R.require(value.get("schema") == SCHEMA and value.get("approved_by") == "user",
               "HISTORY_COVERAGE_CONFIG_NOT_APPROVED")
-    R.require(value.get("expected_date_count") == 20
+    expected = value.get("expected_date_count")
+    R.require(type(expected) is int and 1 <= expected <= 252
               and value.get("active_scope_arm") in ACTIVE_SCOPE_ARMS
               and value.get("operational_scope_minimum") == 11
               and value.get("operational_scope_maximum") == 64
@@ -226,7 +235,7 @@ def audit(config_path: Path) -> dict[str, Any]:
             "ready": ready,
             "latest_required_session": sessions[index + horizon + 1 + delay] if ready else None,
         })
-    model_input_ready = len(rows) == 20 and not all_price_gaps and all(
+    model_input_ready = len(rows) == config["expected_date_count"] and not all_price_gaps and all(
         row["agent_input_ready"] for row in rows
     )
     total_leads = len(rows) * int(config["team_lead_calls_per_date"])
@@ -245,7 +254,7 @@ def audit(config_path: Path) -> dict[str, Any]:
         ],
         "scope_sources": source_bindings,
         "agent_input_ready_date_count": sum(row["agent_input_ready"] for row in rows),
-        "agent_input_ready_for_all_20_dates": model_input_ready,
+        "agent_input_ready_for_all_dates": model_input_ready,
         "price_alpha_gaps": all_price_gaps,
         "accepted_non_numeric_evidence_gaps": [
             "NEWS_PROVIDER_DAILY_LIMIT", "KEY_ANNOUNCEMENT_ACCESS_UNVERIFIED"
@@ -278,13 +287,23 @@ def audit(config_path: Path) -> dict[str, Any]:
         "formal_purchase_enabled": False,
         "independent_alpha_claim_allowed": False,
     }
-    result["audit_sha256"] = R.digest(result)
+    result["audit_sha256"] = _audit_digest(result)
     output_path = _project_path(str(config["output"]), kind="HISTORY_COVERAGE_OUTPUT")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     if output_path.exists():
         saved = R.parse_response(output_path.read_bytes())
+        saved_without_hash = {
+            key: item for key, item in saved.items() if key != "audit_sha256"
+        }
+        R.require(saved.get("audit_sha256") in {
+            _audit_digest(saved),
+            R.digest(saved_without_hash),  # Immutable pre-fix audit compatibility.
+        }, "HISTORY_COVERAGE_SAVED_AUDIT_HASH")
         for key, value in result.items():
-            if key != "created_at":
+            if key == "agent_input_ready_for_all_dates" and value is True \
+                    and saved.get("agent_input_ready_for_all_20_dates") is True:
+                continue  # Backward-compatible validation of the immutable 20-date audit.
+            if key not in {"created_at", "audit_sha256"}:
                 R.require(saved.get(key) == value, "HISTORY_COVERAGE_OUTPUT_CHANGED")
         result = saved
     else:
@@ -299,7 +318,10 @@ def main() -> int:
     try:
         result = audit(args.config)
         print(json.dumps({
-            "status": "READY" if result["agent_input_ready_for_all_20_dates"] else "PAUSED",
+            "status": "READY" if result.get(
+                "agent_input_ready_for_all_dates",
+                result.get("agent_input_ready_for_all_20_dates", False),
+            ) else "PAUSED",
             "date_count": result["date_count"],
             "agent_input_ready_date_count": result["agent_input_ready_date_count"],
             "minimum_scope_count": result["minimum_scope_count"],
@@ -311,7 +333,11 @@ def main() -> int:
             "outcomes_read_for_selection": False,
             "model_calls": 0,
         }, ensure_ascii=False, indent=2, sort_keys=True))
-        return 0 if result["agent_input_ready_for_all_20_dates"] else 2
+        ready = result.get(
+            "agent_input_ready_for_all_dates",
+            result.get("agent_input_ready_for_all_20_dates", False),
+        )
+        return 0 if ready else 2
     except (R.ContractError, OSError, ValueError) as exc:
         code = str(exc) if isinstance(exc, (R.ContractError, ValueError)) else type(exc).__name__
         print(json.dumps({"status": "PAUSED", "error": code,

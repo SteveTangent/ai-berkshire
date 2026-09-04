@@ -65,3 +65,47 @@ def test_reserved_twenty_date_p3_agent_path_is_separate_and_exact():
     assert capital["initial_capital_cny"] == "100000"
     assert capital["maximum_positions"] == 5
     assert capital["measurement_horizons_trading_days"] == [30, 60, 90, 120]
+
+
+def test_strict78_p3_agent_plan_is_top10_only_and_not_started():
+    config = Team._load_config(
+        Team.R.ROOT / "config/a_share_top10_history_team_p3_strict78.json"
+    )
+    dates = [day for batch in config["date_batches"] for day in batch]
+    assert len(dates) == len(set(dates)) == 78
+    assert len(config["date_batches"]) == 16
+    assert dates == sorted(dates)
+    assert config["top_n"] == 10
+    assert config["execution_state"] == "PREPARED_NOT_STARTED"
+    assert config["active_scope_arm"] == "P3_PIT_DEFENSIVE_ONLY"
+    assert config["agent"]["model"] == "deepseek-v4-flash"
+    assert config["agent"]["retries"] == 0
+    assert config["agent"]["fallback"] is False
+
+    coverage = Team.Coverage._load_config(
+        Team.R.ROOT / config["coverage_config"]["path"]
+    )
+    capital_path = Team.PROJECT / coverage["capital_protocol_source"]["path"]
+    capital = Team.R.parse_response(capital_path.read_bytes())
+    assert capital["freeze_dates"] == dates
+    assert capital["maximum_positions"] == 10
+    assert capital["selection"] == "first_up_to_ten_in_immutable_team_lead_order"
+    assert capital["company_action_evidence_status"].startswith("PENDING_BY_DESIGN")
+    assert capital["formal_purchase_enabled"] is False
+
+
+def test_v3_freeze_passes_top10_capacity_to_generic_freezer(tmp_path, monkeypatch):
+    config = {"schema": "BerkshireTop10HistoryTeamConfig.v3", "top_n": 10}
+    monkeypatch.setattr(
+        Team, "_load_plan", lambda _config, _index: ({}, {}, tmp_path, config)
+    )
+    seen = {}
+
+    def fake_freeze(root, *, funded_capacity):
+        seen.update(root=root, funded_capacity=funded_capacity)
+        return {"frozen_days": 1}
+
+    monkeypatch.setattr(Team.B, "freeze", fake_freeze)
+    result = Team.freeze(Path("unused.json"), 1)
+    assert seen == {"root": tmp_path, "funded_capacity": 10}
+    assert result == {"status": "FROZEN", "batch_index": 1, "frozen_days": 1}

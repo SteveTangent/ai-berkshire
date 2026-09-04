@@ -19,12 +19,18 @@ def execution_protocol(capital, count):
     R.require(capital["rebalance"] is False and capital["entry"]=="T_plus_1_open"
               and capital["exit"]=="T_plus_H_plus_1_open" and capital["lot_size_shares"]==100,
               "UNSUPPORTED_CAPITAL_RULE")
-    R.require(capital["selection"]=="first_up_to_five_in_immutable_team_lead_order"
-              and capital["maximum_positions"]==5 and capital["benchmark"]["symbol"]=="000300.SH",
+    selections = {
+        5: "first_up_to_five_in_immutable_team_lead_order",
+        10: "first_up_to_ten_in_immutable_team_lead_order",
+    }
+    maximum = capital["maximum_positions"]
+    R.require(maximum in selections and capital["selection"] == selections[maximum]
+              and capital["research_list_maximum_size"] >= maximum
+              and capital["benchmark"]["symbol"]=="000300.SH",
               "UNSUPPORTED_SELECTION_OR_BENCHMARK")
     budget=Decimal(capital["initial_capital_cny"])
     slot=Decimal(capital["slot_budget_cny_including_entry_costs"])
-    R.require(budget.is_finite() and budget>0 and slot*capital["maximum_positions"]==budget,
+    R.require(budget.is_finite() and budget>0 and slot*maximum==budget,
               "CAPITAL_SLOTS_DO_NOT_SUM")
     costs=capital["costs"]
     return {

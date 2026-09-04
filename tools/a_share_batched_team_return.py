@@ -39,6 +39,17 @@ def save(path: Path, value: Any) -> None:
         R._write_new(path, value)
 
 
+def _funded(row: dict[str, Any]) -> list[dict[str, Any]]:
+    """Read current generic funding rows while preserving frozen v1 releases."""
+    current = row.get("funded_selection")
+    legacy = row.get("funded_top5")
+    value = current if current is not None else legacy
+    R.require(isinstance(value, list), "INVALID_FROZEN_FUNDED_SELECTION")
+    if current is not None and legacy is not None:
+        R.require(current == legacy, "FROZEN_FUNDED_SELECTION_ALIAS_DRIFT")
+    return cast(list[dict[str, Any]], value)
+
+
 def validate_frozen(value: dict[str, Any], capital: dict[str, Any]) -> list[dict[str, Any]]:
     R.require(value.get("schema") == "BerkshireBatchedTop10Freeze.v1", "FROZEN_TOP10_SCHEMA")
     expected_hash = value.get("release_sha256")
@@ -53,17 +64,23 @@ def validate_frozen(value: dict[str, Any], capital: dict[str, Any]) -> list[dict
     days = cast(list[dict[str, Any]], days_value)
     R.require([row.get("day") for row in days] == capital["freeze_dates"],
               "FREEZE_DATES_CHANGED")
+    release_capacity = value.get("funded_capacity")
+    if release_capacity is not None:
+        R.require(release_capacity == capital["maximum_positions"],
+                  "FROZEN_FUNDED_CAPACITY_CHANGED")
     for row in days:
-        ordered_value, funded_value = row.get("ordered_top10"), row.get("funded_top5")
-        R.require(isinstance(ordered_value, list) and isinstance(funded_value, list),
+        ordered_value = row.get("ordered_top10")
+        R.require(isinstance(ordered_value, list),
                   "INVALID_FROZEN_LIST_SIZE")
         ordered = cast(list[dict[str, Any]], ordered_value)
-        funded = cast(list[dict[str, Any]], funded_value)
-        R.require(0 < len(funded) <= capital["maximum_positions"]
+        funded = _funded(row)
+        R.require(len(funded) <= capital["maximum_positions"]
                   and len(ordered) <= capital["research_list_maximum_size"], "INVALID_FROZEN_LIST_SIZE")
         R.require(funded == ordered[:capital["maximum_positions"]], "FUNDED_LIST_NOT_FROZEN_PREFIX")
         for rank, item in enumerate(ordered, 1):
-            R.require(item.get("rank") == rank and item.get("symbol") == item.get("name")
+            R.require(item.get("rank") == rank
+                      and isinstance(item.get("symbol"), str)
+                      and isinstance(item.get("name"), str) and bool(item["name"].strip())
                       and item.get("status") in {"PRIORITY_RESEARCH", "WAIT_FOR_CATALYST"},
                       "FROZEN_RANKING_CHANGED")
     return days
@@ -95,14 +112,15 @@ def build_tasks(days: list[dict[str, Any]], capital: dict[str, Any], sessions: l
         index = sessions.index(signal)
         R.require(index >= 8 and index + horizon + 1 + delay < len(sessions), "OUTCOME_CALENDAR_INCOMPLETE")
         start, end = sessions[index - 8], sessions[index + horizon + 1 + delay]
-        for candidate in day["funded_top5"]:
+        for candidate in _funded(day):
             symbol = candidate["symbol"]
             for api in APIS:
                 params = {"ts_code": symbol} if api == "dividend" else {
                     "ts_code": symbol, "start_date": start, "end_date": end,
                 }
                 tasks.append({"api_name": api, "params": params, "fields": FIELDS[api]})
-    R.require(len(tasks) == sum(len(day["funded_top5"]) for day in days) * len(APIS), "TASK_COUNT_CHANGED")
+    R.require(len(tasks) == sum(len(_funded(day)) for day in days) * len(APIS),
+              "TASK_COUNT_CHANGED")
     R.require(len({R.digest(task) for task in tasks}) == len(tasks), "DUPLICATE_OUTCOME_TASK")
     return tasks
 
@@ -125,7 +143,7 @@ def prepare(run: Path, frozen_path: Path, capital_path: Path) -> dict[str, Any]:
         "neutral_calendar_source_file_sha256": neutral_sha,
         "tasks_sha256": R.digest(tasks),
         "task_count": len(tasks),
-        "selected_security_count": sum(len(row["funded_top5"]) for row in days),
+        "selected_security_count": sum(len(_funded(row)) for row in days),
         "provider_calls_before_prepare": 0,
         "model_calls": 0,
         "candidate_membership_changed": False,
@@ -269,19 +287,27 @@ def calculate(frozen: dict[str, Any], capital: dict[str, Any], outcomes: dict[st
     rows: list[dict[str, Any]] = []
     for day in days:
         candidates = [{"symbol": item["symbol"], "name": item["name"], "candidate_rank": item["rank"]}
-                      for item in day["funded_top5"]]
+                      for item in _funded(day)]
         payload = {
             "periods": [{"as_of": day["day"], "freeze_at": day["freeze_at"],
                          "candidate_output_sha256": day["team_lead_raw_sha256"], "candidates": candidates}],
             "calendar_sessions": sessions, "benchmark_daily": outcomes["benchmark_daily"],
             "securities": {item["symbol"]: outcomes["securities"][item["symbol"]] for item in candidates},
         }
-        protocol = T.execution_protocol(capital, len(candidates))
-        protocol["non_implemented_dividend_policy"] = capital["non_implemented_dividend_policy"]
-        apply_outcome_evidence_protocol(protocol, payload, capital)
-        study = E.run_study(payload, protocol)
+        events_by_horizon: dict[int, list[dict[str, Any]]] = {
+            horizon: [] for horizon in capital["measurement_horizons_trading_days"]
+        }
+        if candidates:
+            protocol = T.execution_protocol(capital, len(candidates))
+            protocol["non_implemented_dividend_policy"] = capital["non_implemented_dividend_policy"]
+            apply_outcome_evidence_protocol(protocol, payload, capital)
+            study = E.run_study(payload, protocol)
+            events_by_horizon = {
+                horizon: [event for event in study["events"] if event["horizon_sessions"] == horizon]
+                for horizon in capital["measurement_horizons_trading_days"]
+            }
         for horizon in capital["measurement_horizons_trading_days"]:
-            events = [event for event in study["events"] if event["horizon_sessions"] == horizon]
+            events = events_by_horizon[horizon]
             index = sessions.index(day["day"])
             entry, planned_exit = sessions[index + 1], sessions[index + horizon + 1]
             common_exit = max([planned_exit, *[event["actual_exit_date"] for event in events if event.get("actual_exit_date")]])

@@ -331,6 +331,20 @@ def _approved_action_facts(payload: dict[str, Any], protocol: dict[str, Any], sy
                 _number(item["bonus_share_taxable_value_per_share"], "bonus_share_taxable_value_per_share", positive=True)
             for key in ("share_premium_capital_reserve_non_taxable", "holding_period_inherits_original"):
                 _need(key not in item or type(item[key]) is bool, "INVALID_CORPORATE_ACTION_EVIDENCE", key)
+            lot_policy_keys = {
+                "new_share_holding_period_basis", "new_share_acquisition_date",
+                "holding_period_policy_source_sha256",
+            }
+            if lot_policy_keys.intersection(item):
+                _need(lot_policy_keys.issubset(item)
+                      and item["new_share_holding_period_basis"]
+                          == "each_acquired_share_lot_from_acquisition_date_to_day_before_transfer"
+                      and item["new_share_acquisition_date"] == raw.get("div_listdate")
+                      and _sha(item["holding_period_policy_source_sha256"])
+                      and values["stk_div"] > 0
+                      and "holding_period_inherits_original" not in item,
+                      "INVALID_NEW_SHARE_HOLDING_PERIOD_EVIDENCE", f"{symbol}:{ex_day}")
+                _day(item["new_share_acquisition_date"], "new_share_acquisition_date")
             facts.setdefault(symbol, {})[digest] = {**item, "_cash_precision_adjustment": decision} if decision and decision["status"] == "ACCEPTED" else item
         return facts, audit
     except OutcomeBlocked as exc:
@@ -812,13 +826,82 @@ def _dividend_tax_rate(entry: str, exit_day: str, protocol: dict[str, Any]) -> D
     return _number(protocol["dividend_tax_rates"]["over_one_year"], "dividend_tax_rate")
 
 
+def _new_share_tax_lot(proof: dict[str, Any], action: dict[str, Any], entry: str,
+                       shares: Decimal) -> dict[str, Any]:
+    """Return the acquisition basis for one newly listed share lot.
+
+    Unknown is retained rather than guessed. It only blocks if a later taxable
+    distribution actually needs that lot's holding period.
+    """
+    if proof.get("new_share_holding_period_basis") \
+            == "each_acquired_share_lot_from_acquisition_date_to_day_before_transfer":
+        return {
+            "shares": shares,
+            "acquisition_date": proof["new_share_acquisition_date"],
+            "acquisition_basis": proof["new_share_holding_period_basis"],
+            "policy_source_sha256": proof["holding_period_policy_source_sha256"],
+            "originating_ex_date": action["ex_date"],
+        }
+    if proof.get("holding_period_inherits_original") is True:
+        return {
+            "shares": shares, "acquisition_date": entry,
+            "acquisition_basis": "approved_inheritance_of_original_entry_date",
+            "policy_source_sha256": proof.get("source_sha256"),
+            "originating_ex_date": action["ex_date"],
+        }
+    return {
+        "shares": shares, "acquisition_date": None,
+        "acquisition_basis": "unknown_not_used_until_later_taxable_distribution",
+        "policy_source_sha256": None, "originating_ex_date": action["ex_date"],
+    }
+
+
+def _lot_dividend_taxes(lots: list[dict[str, Any]], before: Decimal,
+                        cash_gross_per_share: Decimal, bonus_taxable_notional: Decimal,
+                        exit_day: str, protocol: dict[str, Any]) -> tuple[Decimal, Decimal, list[dict[str, Any]], list[Decimal]]:
+    """Compute withholding by acquisition lot while preserving cent rounding."""
+    _need(sum((lot["shares"] for lot in lots), ZERO) == before,
+          "SHARE_TAX_LOT_LEDGER_MISMATCH", f"expected={before}")
+    cash_tax = bonus_tax = ZERO
+    audits: list[dict[str, Any]] = []
+    rates: list[Decimal] = []
+    for lot in lots:
+        acquisition_date = lot.get("acquisition_date")
+        _need(isinstance(acquisition_date, str), "NEW_SHARE_DIVIDEND_HOLDING_BASIS_UNKNOWN",
+              str(lot.get("originating_ex_date")))
+        assert isinstance(acquisition_date, str)
+        rate = _dividend_tax_rate(acquisition_date, exit_day, protocol)
+        lot_cash = _money(lot["shares"] * cash_gross_per_share)
+        lot_bonus = bonus_taxable_notional * lot["shares"] / before if bonus_taxable_notional else ZERO
+        lot_cash_tax, lot_bonus_tax = _dividend_taxes(lot_cash, lot_bonus, rate)
+        cash_tax += lot_cash_tax
+        bonus_tax += lot_bonus_tax
+        rates.append(rate)
+        audits.append({
+            "acquisition_date": acquisition_date,
+            "acquisition_basis": lot["acquisition_basis"],
+            "policy_source_sha256": lot.get("policy_source_sha256"),
+            "originating_ex_date": lot.get("originating_ex_date"),
+            "entitled_shares": _text(lot["shares"]),
+            "dividend_tax_rate": _text(rate),
+            "cash_gross_for_tax_cny": _text(lot_cash),
+            "cash_dividend_tax_cny": _text(lot_cash_tax),
+            "bonus_taxable_notional_cny": _text(lot_bonus),
+            "bonus_share_tax_cny": _text(lot_bonus_tax),
+        })
+    return cash_tax, bonus_tax, audits, rates
+
+
 def _settle_actions(actions: list[dict[str, Any]], entry: str, exit_day: str, shares: Decimal,
                     protocol: dict[str, Any], scenario: str | None = None) -> dict[str, Any]:
     gross = cash_tax_total = bonus_tax_total = received = receivable = ZERO
     records = []
-    original_shares = shares
     prior_share_listing = None
-    prior_share_proofs = []
+    tax_lots: list[dict[str, Any]] = [{
+        "shares": shares, "acquisition_date": entry,
+        "acquisition_basis": "executed_entry_date", "policy_source_sha256": None,
+        "originating_ex_date": None,
+    }]
     fractional_applied = False
     precision_adjustments = []
     precision_cumulative = ZERO
@@ -834,11 +917,7 @@ def _settle_actions(actions: list[dict[str, Any]], entry: str, exit_day: str, sh
         precision_adjustment = action.get("precision_adjustment")
         taxable_cash = cash > 0 or bool(precision_adjustment and _money(
             before * _number(precision_adjustment["raw_cash_div_tax"], "raw_cash_div_tax")) > 0)
-        if (taxable_cash or taxable_bonus) and shares != original_shares:
-            _need(all(item.get("holding_period_inherits_original") is True for item in prior_share_proofs),
-                  "NEW_SHARE_DIVIDEND_HOLDING_BASIS_UNKNOWN", action["ex_date"])
         proof = action["evidence"]
-        tax_rate = _dividend_tax_rate(entry, exit_day, protocol) if taxable_cash or taxable_bonus else ZERO
         bonus_tax = bonus_basis = new_bonus_shares = new_reserve_shares = theoretical_new_shares = ZERO
         fractional_assumption = None
         if action["stk_div"] > 0:
@@ -871,11 +950,17 @@ def _settle_actions(actions: list[dict[str, Any]], entry: str, exit_day: str, sh
             _need(action["div_listdate"] <= exit_day,
                   "NEW_SHARES_NOT_LISTED_AT_EXIT", action["div_listdate"])
             prior_share_listing = action["div_listdate"]
-            shares += new_bonus_shares + new_reserve_shares
-            prior_share_proofs.append(proof)
         bonus_notional = new_bonus_shares * bonus_basis
-        cash_tax, bonus_tax = _dividend_taxes(cash, bonus_notional, tax_rate)
+        tax_lot_audit: list[dict[str, Any]] = []
+        tax_rates: list[Decimal] = []
+        cash_tax = ZERO
+        if taxable_cash or taxable_bonus:
+            cash_tax, bonus_tax, tax_lot_audit, tax_rates = _lot_dividend_taxes(
+                tax_lots, before, action["cash_div_tax"], bonus_notional, exit_day, protocol)
+        unique_tax_rates = sorted(set(tax_rates))
+        tax_rate = unique_tax_rates[0] if len(unique_tax_rates) == 1 else ZERO
         if precision_adjustment:
+            _need(len(unique_tax_rates) == 1, "MIXED_LOT_CASH_PRECISION_UNSUPPORTED", action["ex_date"])
             precision_record = _cash_precision_impact(precision_adjustment, before, tax_rate,
                                                        bonus_notional, precision_cumulative)
             precision_adjustments.append(precision_record)
@@ -886,6 +971,12 @@ def _settle_actions(actions: list[dict[str, Any]], entry: str, exit_day: str, sh
                     "precision_adjustments": precision_adjustments,
                     "precision_cumulative_settlement_difference_cny": _text(precision_cumulative), "precision_alarm": alarm,
                     "fractional_scenario_applied": fractional_applied})
+        new_share_lot = None
+        if action["stk_div"] > 0:
+            new_share_lot = _new_share_tax_lot(
+                proof, action, entry, new_bonus_shares + new_reserve_shares)
+            tax_lots.append(new_share_lot)
+            shares += new_bonus_shares + new_reserve_shares
         gross += cash
         cash_tax_total += cash_tax
         bonus_tax_total += bonus_tax
@@ -907,7 +998,14 @@ def _settle_actions(actions: list[dict[str, Any]], entry: str, exit_day: str, sh
                         "reference_stk_div": _text(action["reference_stk_div"]),
                         "evidence_source_sha256": proof.get("source_sha256"), "raw_row_sha256": proof.get("raw_row_sha256"),
                         "fractional_share_assumption": fractional_assumption,
-                        "dividend_tax_rate": _text(tax_rate),
+                        "dividend_tax_rate": _text(tax_rate) if len(unique_tax_rates) <= 1 else None,
+                        "dividend_tax_lots": tax_lot_audit,
+                        "new_share_acquisition_date": (
+                            new_share_lot["acquisition_date"] if new_share_lot else None),
+                        "new_share_holding_period_basis": (
+                            new_share_lot["acquisition_basis"] if new_share_lot else None),
+                        "holding_period_policy_source_sha256": (
+                            new_share_lot["policy_source_sha256"] if new_share_lot else None),
                         "not_applicable_components": action["not_applicable_components"],
                         **({"reference_applicability": action["reference_applicability"]}
                            if "reference_applicability" in action else {})})

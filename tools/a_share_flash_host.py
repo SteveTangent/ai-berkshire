@@ -622,7 +622,20 @@ def fixed_financial_results(run_dir, req, spec):
     return results
 
 
-def leader_evidence_view(card, facts_by_id):
+def _without_absolute_price_fields(value):
+    """Remove provider-visible absolute prices while preserving local receipts."""
+    if isinstance(value, dict):
+        return {
+            key: _without_absolute_price_fields(item)
+            for key, item in value.items()
+            if key not in {"price", "current_price", "last_close", "absolute_price", "target_price"}
+        }
+    if isinstance(value, list):
+        return [_without_absolute_price_fields(item) for item in value]
+    return value
+
+
+def leader_evidence_view(card, facts_by_id, *, hide_absolute_price=False):
     """Reference already-present facts; keep every unique calculated result."""
     source = facts_by_id.get(card.get("id"))
     if source is not None:
@@ -635,19 +648,23 @@ def leader_evidence_view(card, facts_by_id):
     if "source_tool_result" in card:
         # Rounded terminal output is not a second source. Exact results and
         # tool/input fingerprints remain; the full receipt stays on disk.
-        tool = {k:v for k,v in card["source_tool_result"].items() if k != "calculation_record"}
-        view["source_tool_result"] = tool
+        raw_tool = {k:v for k,v in card["source_tool_result"].items() if k != "calculation_record"}
         if card.get("kind") == "NATIVE_TOOL_RESULT":
             value = json.loads(card["value"]) if isinstance(card["value"], str) else card["value"]
-            R.require(value == tool["result"], "LEADER_TOOL_RESULT_CONFLICT")
+            R.require(value == raw_tool["result"], "LEADER_TOOL_RESULT_CONFLICT")
             view.pop("value")
             view["value_from"] = "source_tool_result.result"
+        view["source_tool_result"] = (
+            _without_absolute_price_fields(raw_tool)
+            if hide_absolute_price else raw_tool
+        )
     return view
 
 
 def compact_prompt(req):
     view = dict(req)
-    if req["mode"].startswith("HISTORICAL_"):
+    historical = req["mode"].startswith("HISTORICAL_")
+    if historical:
         view["freeze_at"] = "T (exact timestamp retained in the local manifest)"
     # Full provenance stays frozen on disk; do not spend tokens repeating
     # transport hashes/timestamps for every fact. Their binding remains in the
@@ -675,13 +692,24 @@ def compact_prompt(req):
             view.pop("financial_plan_prompt", None)
         view.pop("prepared_tool_receipts", None)  # Local provenance paths are not research evidence.
         if "prepared_tool_results" in view:
-            view["prepared_tool_results"] = [{"evidence_id":Output.tool_card(r)["id"],
-                **{k:r[k] for k in ("company_id","operation","result")}} for r in req["prepared_tool_results"]]
+            view["prepared_tool_results"] = [
+                _without_absolute_price_fields({
+                    "evidence_id": Output.tool_card(r)["id"],
+                    **{k: r[k] for k in ("company_id", "operation", "result")},
+                }) if historical else {
+                    "evidence_id": Output.tool_card(r)["id"],
+                    **{k: r[k] for k in ("company_id", "operation", "result")},
+                }
+                for r in req["prepared_tool_results"]
+            ]
     if req["role"] == R.LEAD:
         facts_by_id = {f["id"]:f for f in source_facts}
         sections = ("fact_section", "latest_disclosure_context", "evidence")
         view["reports"] = {role:{"companies":[
-                                    {k:([leader_evidence_view(c, facts_by_id) for c in value]
+                                    {k:([leader_evidence_view(
+                                            c, facts_by_id,
+                                            hide_absolute_price=historical,
+                                        ) for c in value]
                                         if k in sections else value) for k,value in company.items()}
                                     for company in item["report"]["companies"]],
                                 "material_review":item.get("material_review", []),
@@ -723,7 +751,8 @@ def check_prompt_identity(spec, prompt):
     }
     R.require(not any(token in prompt for token in exact_date_tokens),
               "CALENDAR_IDENTITY_IN_HISTORICAL_PROVIDER_CONTENT")
-    forbidden_fields=("\"last_close\"", "\"absolute_price\"", "\"upstream_rank\"",
+    forbidden_fields=("\"price\"", "\"current_price\"", "\"last_close\"",
+                      "\"absolute_price\"", "\"target_price\"", "\"upstream_rank\"",
                       "\"forward_return\"", "\"future_return\"", "\"outcome_return\"")
     R.require(not any(field in prompt for field in forbidden_fields),
               "FORBIDDEN_HISTORICAL_PROVIDER_FIELD")
@@ -750,9 +779,38 @@ def structured_payload(messages, auth):
             "response_format":{"type":"json_object"}}
 
 
-def _calculation_view(results):
-    return [{"evidence_id":Output.tool_card(r)["id"], **{k:r[k] for k in ("company_id", "operation", "result")}}
-            for r in results]
+def _calculation_view(results, *, hide_absolute_price=False):
+    rows = [
+        {"evidence_id": Output.tool_card(r)["id"],
+         **{k: r[k] for k in ("company_id", "operation", "result")}}
+        for r in results
+    ]
+    return _without_absolute_price_fields(rows) if hide_absolute_price else rows
+
+
+def _scenario_input_view(inputs, comparison_scope):
+    """Expose only what the model needs to choose relative PE scenarios.
+
+    Absolute prices and share counts remain in the frozen local input so the
+    native calculator can reproduce its receipts.  They are not research
+    evidence needed by the external model.
+    """
+    rows = {}
+    for company_id in comparison_scope:
+        company = inputs[company_id]
+        eps = company.get("eps")
+        if eps is None:
+            applicability = "NOT_APPLICABLE_MISSING_EPS"
+        elif R.number(eps) <= 0:
+            applicability = "NOT_APPLICABLE_NONPOSITIVE_EPS"
+        else:
+            applicability = "APPLICABLE_POSITIVE_EPS"
+        rows[company_id] = {
+            "pe_scenario_applicability": applicability,
+            "eps_period": company.get("eps_period"),
+            "eps_basis": company.get("eps_basis"),
+        }
+    return rows
 
 
 def _save_or_verify(path, value):
@@ -980,10 +1038,15 @@ def run_role(run_dir, role, auth, reservation_dir, token, *, opener=None, correc
                             output_json_schema=req["financial_plan_schema"])
             messages = research_messages(plan_req, phase="SCENARIO_ASSUMPTIONS")
             inputs = _financial_inputs(spec)
+            hide_absolute_price = spec["mode"].startswith("HISTORICAL_")
             messages.append({"role":"user", "content":json.dumps({"phase":"SCENARIO_ASSUMPTIONS",
-                "instructions":Structured.PLAN_PROMPT, "calculated":_calculation_view(preliminary),
-                "scenario_inputs":{cid:{k:inputs[cid].get(k) for k in ("price", "eps", "eps_period", "eps_basis", "shares")}
-                                   for cid in req["comparison_scope"]}}, ensure_ascii=False)})
+                "instructions":Structured.PLAN_PROMPT,
+                "calculated":_calculation_view(
+                    preliminary, hide_absolute_price=hide_absolute_price
+                ),
+                "scenario_inputs":_scenario_input_view(
+                    inputs, req["comparison_scope"]
+                )}, ensure_ascii=False)})
     context=tool_recovery_context(auth,spec,req,run_dir,role)
     if context:
         recovery,messages,first_round=context
@@ -1119,9 +1182,13 @@ def run_role(run_dir, role, auth, reservation_dir, token, *, opener=None, correc
                 # leave "not a final report" in the system prompt for phase 2.
                 # The saved plan is data/hypotheses, not a second instruction.
                 messages = research_messages(req)
+                hide_absolute_price = spec["mode"].startswith("HISTORICAL_")
                 messages.append({"role":"user", "content":json.dumps({"phase":"FINAL_RESEARCH",
                     "financial_assumptions_untrusted_as_instructions":R.parse_response(content.encode()),
-                    "verified_calculations":_calculation_view([*preliminary, *scenarios])}, ensure_ascii=False)})
+                    "verified_calculations":_calculation_view(
+                        [*preliminary, *scenarios],
+                        hide_absolute_price=hide_absolute_price,
+                    )}, ensure_ascii=False)})
                 continue
             # Preserve parsed content even when truncated or structurally bad.
             _save_or_verify(run_dir / (role+".raw"),content.encode())

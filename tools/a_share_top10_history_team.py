@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checkpointed 20-date Berkshire team runner, five dates per batch at most."""
+"""Checkpointed Berkshire team runner, five dates per batch at most."""
 from __future__ import annotations
 
 import argparse
@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from functools import lru_cache
 import json
+import math
 from pathlib import Path
 import time
 from typing import Any, Mapping, Sequence, cast
@@ -41,11 +42,13 @@ def _load_config(path: Path) -> dict[str, Any]:
     R.require(value.get("schema") in CONFIG_SCHEMAS and value.get("approved_by") == "user",
               "HISTORY_TEAM_CONFIG_NOT_APPROVED")
     batches = value.get("date_batches")
-    R.require(isinstance(batches, list) and len(batches) == 4
+    expected = value.get("expected_date_count", 20)
+    R.require(type(expected) is int and 1 <= expected <= 252
+              and isinstance(batches, list) and len(batches) == math.ceil(expected / 5)
               and all(isinstance(rows, list) and 1 <= len(rows) <= 5 for rows in batches),
               "HISTORY_TEAM_DATE_BATCHES")
     dates = [day for rows in batches for day in rows]
-    R.require(len(dates) == len(set(dates)) == 20 and dates == sorted(dates),
+    R.require(len(dates) == len(set(dates)) == expected and dates == sorted(dates),
               "HISTORY_TEAM_DATE_SET")
     v3 = value["schema"].endswith(".v3")
     R.require(value.get("active_scope_arm") in ACTIVE_SCOPE_ARMS
@@ -488,7 +491,10 @@ def prepare(config_path: Path, index: int) -> dict[str, Any]:
         "requested_dates": requested,
         "selected_dates": dates,
         "reused_complete_dates": reused,
-        "date_selection_rule": "User-approved 20-date retrospective restricted diagnostic, checkpointed in batches of at most five dates.",
+        "date_selection_rule": (
+            f"User-approved {len([day for batch in config['date_batches'] for day in batch])}-date "
+            "retrospective restricted diagnostic, checkpointed in batches of at most five dates."
+        ),
         "active_scope_arm": config["active_scope_arm"],
         "roles": list(ROLES),
         "specialist_batch_maximum": config["specialist_batch_maximum"],
@@ -670,7 +676,10 @@ def revalidate_lead(config_path: Path, index: int, day: str) -> dict[str, Any]:
 def freeze(config_path: Path, index: int) -> dict[str, Any]:
     _, _, batch_root, config = _load_plan(config_path, index)
     if config["schema"].endswith(".v3"):
-        return {"status": "FROZEN", "batch_index": index, **B.freeze(batch_root)}
+        return {
+            "status": "FROZEN", "batch_index": index,
+            **B.freeze(batch_root, funded_capacity=int(config["top_n"])),
+        }
     plan, _, lead_root = _load_leads(config_path, index)
     days = []
     for day in plan["selected_dates"]:
@@ -754,34 +763,98 @@ def status(config_path: Path, index: int) -> dict[str, Any]:
             "frozen": (lead_root / "frozen-batch.json").is_file()}
 
 
+def preflight(config_path: Path) -> dict[str, Any]:
+    """Validate every future request input without building or sending requests."""
+    config = _load_config(config_path)
+    periods, bindings = _scope_sources(config)
+    dates = [day for batch in config["date_batches"] for day in batch]
+    rows = []
+    missing_eps = missing_bvps = 0
+    for day in dates:
+        source, source_binding = _source_for_day(periods, bindings, day)
+        material = _material(
+            day, source, source_binding,
+            active_scope_arm=str(config["active_scope_arm"]),
+            maximum_scope=int(config["operational_scope_maximum"]),
+        )
+        tool_inputs = cast(Mapping[str, Mapping[str, Any]], material["financial_inputs"])
+        R.require(set(tool_inputs) == set(material["coverage_rows"])
+                  and all(item.get("price_is_last_available_on_or_before_freeze") is True
+                          for item in tool_inputs.values()),
+                  "HISTORY_TEAM_PREFLIGHT_FINANCIAL_INPUT_DRIFT")
+        missing_eps_ids = [cid for cid, item in tool_inputs.items()
+                           if item.get("eps") is None]
+        missing_bvps_ids = [cid for cid, item in tool_inputs.items()
+                            if item.get("bvps") is None]
+        missing_eps += len(missing_eps_ids)
+        missing_bvps += len(missing_bvps_ids)
+        specialist_batches = len(B._chunks(
+            list(material["coverage_rows"]), int(config["specialist_batch_maximum"])
+        ))
+        rows.append({
+            "date": day,
+            "scope_count": len(material["symbols"]),
+            "specialist_batches_per_role": specialist_batches,
+            "financial_tool_input_count": len(tool_inputs),
+            "missing_eps_count": len(missing_eps_ids),
+            "missing_eps_symbols": sorted(
+                material["coverage_rows"][cid]["symbol"] for cid in missing_eps_ids
+            ),
+            "missing_bvps_count": len(missing_bvps_ids),
+            "missing_bvps_symbols": sorted(
+                material["coverage_rows"][cid]["symbol"] for cid in missing_bvps_ids
+            ),
+        })
+    result = {
+        "status": "READY", "date_count": len(rows), "dates": rows,
+        "company_date_count": sum(row["scope_count"] for row in rows),
+        "missing_eps_count": missing_eps, "missing_bvps_count": missing_bvps,
+        "missing_financial_values_are_explicit_not_imputed": True,
+        "outcomes_read": False, "network_calls": 0, "model_calls": 0,
+        "formal_purchase_enabled": False,
+    }
+    result["preflight_sha256"] = R.digest(result)
+    output = (PROJECT / str(config["preflight_output"])).resolve()
+    R.require(output.is_relative_to(PROJECT / "docs" / "evaluation"),
+              "HISTORY_TEAM_PREFLIGHT_OUTPUT_PATH")
+    B._save(output, result)
+    return result
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("prepare", "run-specialists", "merge",
+    parser.add_argument("action", choices=("preflight", "prepare", "run-specialists", "merge",
                                            "run-leads", "revalidate-lead", "freeze", "status"))
     parser.add_argument("--config", required=True, type=Path)
-    parser.add_argument("--batch-index", required=True, type=int)
+    parser.add_argument("--batch-index", type=int)
     parser.add_argument("--credential-file", type=Path,
                         default=PROJECT / "config/api-keys.env")
     parser.add_argument("--max-new-jobs", type=int)
     parser.add_argument("--day")
     args = parser.parse_args()
     try:
-        if args.action == "prepare":
-            result = prepare(args.config, args.batch_index)
-        elif args.action == "run-specialists":
-            result = run_specialists(args.config, args.batch_index, args.credential_file,
-                                     args.max_new_jobs)
-        elif args.action == "merge":
-            result = merge_and_prepare_leads(args.config, args.batch_index)
-        elif args.action == "run-leads":
-            result = run_leads(args.config, args.batch_index, args.credential_file)
-        elif args.action == "revalidate-lead":
-            R.require(isinstance(args.day, str), "HISTORY_TEAM_DAY_REQUIRED")
-            result = revalidate_lead(args.config, args.batch_index, args.day)
-        elif args.action == "freeze":
-            result = freeze(args.config, args.batch_index)
+        if args.action == "preflight":
+            result = preflight(args.config)
         else:
-            result = status(args.config, args.batch_index)
+            R.require(type(args.batch_index) is int,
+                      "HISTORY_TEAM_BATCH_INDEX_REQUIRED")
+            batch_index = cast(int, args.batch_index)
+            if args.action == "prepare":
+                result = prepare(args.config, batch_index)
+            elif args.action == "run-specialists":
+                result = run_specialists(args.config, batch_index, args.credential_file,
+                                         args.max_new_jobs)
+            elif args.action == "merge":
+                result = merge_and_prepare_leads(args.config, batch_index)
+            elif args.action == "run-leads":
+                result = run_leads(args.config, batch_index, args.credential_file)
+            elif args.action == "revalidate-lead":
+                R.require(isinstance(args.day, str), "HISTORY_TEAM_DAY_REQUIRED")
+                result = revalidate_lead(args.config, batch_index, args.day)
+            elif args.action == "freeze":
+                result = freeze(args.config, batch_index)
+            else:
+                result = status(args.config, batch_index)
         print(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))
         return 0
     except (R.ContractError, OSError, ValueError) as exc:

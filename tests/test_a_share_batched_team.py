@@ -45,6 +45,18 @@ def test_midrank_percentiles_preserve_missing_and_ties_without_scoring():
     }
 
 
+def test_p3_lead_instruction_binds_exact_complete_scope_without_smd_language():
+    contract, instruction = B._lead_scope_instruction("P3_PIT_DEFENSIVE_ONLY")
+    assert contract == {
+        "active_scope_arm": "P3_PIT_DEFENSIVE_ONLY",
+        "comparison_scope_is_complete_admission_scope": True,
+        "other_historical_scope_labels_are_evidence_only": True,
+        "membership_fill_truncation_or_rerank_before_lead": False,
+    }
+    assert "唯一且完整的P3准入范围" in instruction
+    assert "S/M" not in instruction
+
+
 def test_leader_normalized_artifact_is_versioned_and_audit_bound(tmp_path):
     assert B._leader_normalized_response_path(tmp_path, {}) == tmp_path / "team-lead.normalized.json"
     audit = {"normalized_response_path": "team-lead.normalized.0123456789ab.json"}

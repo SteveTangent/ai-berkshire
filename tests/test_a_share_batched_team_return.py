@@ -62,6 +62,98 @@ def test_protocol_is_100k_five_slots_and_four_horizons():
     B.T.execution_protocol(value, 1)
 
 
+def test_current_funded_selection_supports_top10_without_legacy_top5_alias():
+    value = frozen()
+    value["funded_capacity"] = 10
+    for day in value["days"]:
+        day["funded_selection"] = day["ordered_top10"][:10]
+        day.pop("funded_top5", None)
+    value["release_sha256"] = B.R.digest(
+        {key: item for key, item in value.items() if key != "release_sha256"}
+    )
+    protocol = capital()
+    protocol.update(
+        maximum_positions=10,
+        selection="first_up_to_ten_in_immutable_team_lead_order",
+        slot_budget_cny_including_entry_costs="10000",
+    )
+
+    days = B.validate_frozen(value, protocol)
+    assert [len(B._funded(day)) for day in days] == [10, 4]
+    assert len(B.build_tasks(days, protocol, sessions())) == 56
+
+
+def test_current_top10_release_preserves_empty_all_cash_day_and_real_name():
+    value = frozen()
+    value["funded_capacity"] = 10
+    value["days"][0]["ordered_top10"][0]["name"] = "示例公司"
+    value["days"][0]["funded_selection"] = value["days"][0]["ordered_top10"][:10]
+    value["days"][1]["ordered_top10"] = []
+    value["days"][1]["funded_selection"] = []
+    for day in value["days"]:
+        day.pop("funded_top5", None)
+    value["release_sha256"] = B.R.digest(
+        {key: item for key, item in value.items() if key != "release_sha256"}
+    )
+    protocol = capital()
+    protocol.update(
+        maximum_positions=10,
+        selection="first_up_to_ten_in_immutable_team_lead_order",
+        slot_budget_cny_including_entry_costs="10000",
+    )
+
+    days = B.validate_frozen(value, protocol)
+    assert [len(B._funded(day)) for day in days] == [10, 0]
+    assert len(B.build_tasks(days, protocol, sessions())) == 40
+
+
+def test_current_top10_empty_release_measures_as_all_cash_without_event_engine():
+    value = frozen()
+    value["funded_capacity"] = 10
+    for day in value["days"]:
+        day["ordered_top10"] = []
+        day["funded_selection"] = []
+        day.pop("funded_top5", None)
+    value["release_sha256"] = B.R.digest(
+        {key: item for key, item in value.items() if key != "release_sha256"}
+    )
+    protocol = capital()
+    protocol.update(
+        maximum_positions=10,
+        selection="first_up_to_ten_in_immutable_team_lead_order",
+        slot_budget_cny_including_entry_costs="10000",
+    )
+    calendar = sessions()
+    outcomes = {
+        "calendar_sessions": calendar,
+        "benchmark_daily": [
+            {"ts_code": "000300.SH", "trade_date": day, "open": "100"}
+            for day in calendar
+        ],
+        "securities": {},
+    }
+
+    result = B.calculate(
+        value, protocol, outcomes, capital_protocol_file_sha256="a" * 64
+    )
+
+    assert result["status"] == "COMPLETE"
+    assert len(result["rows"]) == 8
+    assert all(row["net_return"] == "0" for row in result["rows"])
+    assert all(row["selected_slots"] == 0 for row in result["rows"])
+    assert all(row["unselected_cash_slots"] == 10 for row in result["rows"])
+
+
+def test_current_funded_capacity_must_match_capital_protocol():
+    value = frozen()
+    value["funded_capacity"] = 10
+    value["release_sha256"] = B.R.digest(
+        {key: item for key, item in value.items() if key != "release_sha256"}
+    )
+    with pytest.raises(B.R.ContractError, match="FROZEN_FUNDED_CAPACITY_CHANGED"):
+        B.validate_frozen(value, capital())
+
+
 def test_selected_symbol_evidence_subset_is_hash_bound_without_changing_payload():
     evidence = [{"ts_code": "600000.SH", "ex_date": "20250102", "raw_row_sha256": "a" * 64}]
     payload = {"securities": {"600000.SH": {"corporate_action_evidence": evidence}}}

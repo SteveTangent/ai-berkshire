@@ -336,3 +336,107 @@ def test_source_bound_share_action_tax_treatment_supports_mixed_and_reserve_only
         P._apply_audited_outcome_supplements(
             {"603288.SH": {"daily": [{"close": "10"}], "dividend": [row.copy()]}},
             {("603288.SH", "20210517"): [provider]}, capital)
+
+
+def test_source_bound_cash_only_reference_values_do_not_change_settlement_cash(tmp_path, monkeypatch):
+    issuer = tmp_path / "issuer.pdf"
+    issuer.write_bytes(b"issuer evidence")
+    provider = {"source_id": P.SOURCE_ID, "query_sha256": "a" * 64,
+                "snapshot_file_sha256": "b" * 64, "snapshot_payload_sha256": "c" * 64,
+                "raw_row_sha256": "d" * 64}
+    row = {"ts_code": "603337.SH", "end_date": "20250606", "ann_date": "20250606",
+           "div_proc": "实施", "stk_div": "0.000000", "stk_bo_rate": "0.000000",
+           "stk_co_rate": "0", "cash_div": "0.45或0.5", "cash_div_tax": "0.5",
+           "record_date": "20250605", "ex_date": "20250606", "pay_date": "20250606",
+           "div_listdate": None, "imp_ann_date": "20250606", "base_date": None,
+           "base_share": None}
+    operation = "attach_corporate_action_reference_values_from_issuer"
+    config = {
+        "schema": "BerkshireOutcomeSourceSupplements.v1",
+        "status": "APPROVED_SOURCE_BOUND_OUTCOME_ONLY", "allowed_operations": [operation],
+        "raw_price_source_changed": False, "candidate_membership_changed": False,
+        "asv3_strategy_used": False,
+        "records": [{"record_id": "test-reference", "operation": operation,
+                     "ts_code": "603337.SH", "ex_date": "20250606",
+                     "target_fields": ["reference_cash_div_tax", "reference_stk_div"],
+                     "reference_cash_div_tax": "0.4746", "reference_stk_div": "0",
+                     "expected_normalized_row_sha256": P.R.digest(row),
+                     "raw_row_sha256": P.E._canonical_sha256(row), "provider_source": provider,
+                     "issuer_evidence": {
+                         "source_url": "https://static.cninfo.com.cn/issuer.pdf", "path": "issuer.pdf",
+                         "file_sha256": P.R.file_hash(issuer), "record_date": "20250605",
+                         "ex_date": "20250606", "pay_date": "20250606", "div_listdate": None,
+                         "cash_div_tax": "0.5", "stk_div": "0.000000",
+                         "differential_distribution": True,
+                         "reference_cash_div_tax": "0.4746", "reference_stk_div": "0"}}],
+    }
+    config["payload_sha256"] = P.R.digest(config)
+    path = tmp_path / "supplements.json"
+    path.write_text(json.dumps(config))
+    monkeypatch.setattr(P.R, "ROOT", tmp_path)
+    capital = {"audited_outcome_source_supplements": {
+        "path": path.name, "file_sha256": P.R.file_hash(path), "allowed_operations": [operation],
+        "raw_price_source_changed": False, "candidate_membership_changed": False,
+        "asv3_strategy_used": False}}
+    securities = {"603337.SH": {"daily": [{"close": "10"}], "dividend": [row.copy()]}}
+
+    P._apply_audited_outcome_supplements(
+        securities, {("603337.SH", "20250606"): [provider]}, capital)
+
+    assert securities["603337.SH"]["dividend"] == [row]
+    assert securities["603337.SH"]["corporate_action_evidence"][0]["reference_cash_div_tax"] == "0.4746"
+
+
+def test_source_bound_misclassified_action_replaces_only_allowlisted_fields(tmp_path, monkeypatch):
+    issuer = tmp_path / "issuer.pdf"
+    issuer.write_bytes(b"issuer evidence")
+    provider = {"source_id": P.SOURCE_ID, "query_sha256": "a" * 64,
+                "snapshot_file_sha256": "b" * 64, "snapshot_payload_sha256": "c" * 64,
+                "raw_row_sha256": "d" * 64}
+    row = {"ts_code": "001323.SZ", "end_date": "20250821", "ann_date": "20250821",
+           "div_proc": "实施", "stk_div": "0.000000", "stk_bo_rate": "0.000000",
+           "stk_co_rate": "0", "cash_div": None, "cash_div_tax": "1",
+           "record_date": "20250820", "ex_date": "20250821", "pay_date": None,
+           "div_listdate": "20250821", "imp_ann_date": "20250821", "base_date": None,
+           "base_share": None}
+    fields = ["cash_div", "cash_div_tax", "stk_div", "stk_bo_rate",
+              "stk_co_rate", "pay_date", "div_listdate"]
+    before = {key: row[key] for key in fields}
+    after = {"cash_div": None, "cash_div_tax": "0", "stk_div": "0.100000",
+             "stk_bo_rate": "0.000000", "stk_co_rate": "0.100000", "pay_date": None,
+             "div_listdate": "20250821"}
+    operation = "replace_misclassified_corporate_action_from_issuer"
+    config = {
+        "schema": "BerkshireOutcomeSourceSupplements.v1",
+        "status": "APPROVED_SOURCE_BOUND_OUTCOME_ONLY", "allowed_operations": [operation],
+        "raw_price_source_changed": False, "candidate_membership_changed": False,
+        "asv3_strategy_used": False,
+        "records": [{"record_id": "test-replace", "operation": operation,
+                     "ts_code": "001323.SZ", "ex_date": "20250821", "target_fields": fields,
+                     "expected_values": before, "replacement_values": after,
+                     "expected_normalized_row_sha256": P.R.digest(row), "provider_source": provider,
+                     "issuer_evidence": {
+                         "source_url": "https://static.cninfo.com.cn/issuer.pdf", "path": "issuer.pdf",
+                         "file_sha256": P.R.file_hash(issuer), "record_date": "20250820",
+                         "ex_date": "20250821", "pay_date": None, "div_listdate": "20250821",
+                         "cash_div_tax": "0", "stk_div": "0.100000",
+                         "stk_bo_rate": "0.000000", "stk_co_rate": "0.100000",
+                         "distribution_source": "capital_reserve_share_premium",
+                         "differential_distribution": True}}],
+    }
+    config["payload_sha256"] = P.R.digest(config)
+    path = tmp_path / "supplements.json"
+    path.write_text(json.dumps(config))
+    monkeypatch.setattr(P.R, "ROOT", tmp_path)
+    capital = {"audited_outcome_source_supplements": {
+        "path": path.name, "file_sha256": P.R.file_hash(path), "allowed_operations": [operation],
+        "raw_price_source_changed": False, "candidate_membership_changed": False,
+        "asv3_strategy_used": False}}
+    securities = {"001323.SZ": {"daily": [{"close": "10"}], "dividend": [row.copy()]}}
+
+    P._apply_audited_outcome_supplements(
+        securities, {("001323.SZ", "20250821"): [provider]}, capital)
+
+    assert securities["001323.SZ"]["daily"] == [{"close": "10"}]
+    assert all(securities["001323.SZ"]["dividend"][0][key] == value for key, value in after.items())
+    assert securities["001323.SZ"]["dividend"][0]["record_date"] == "20250820"

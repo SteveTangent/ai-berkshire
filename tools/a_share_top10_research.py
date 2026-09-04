@@ -80,6 +80,25 @@ def nonempty(value):
     return isinstance(value, str) and bool(value.strip())
 
 
+def required_overextension_fact_id(req, company_id, rank_index, facts=None):
+    """Return the frozen risk fact a ranked company must cite, when triggered."""
+    current_scope = req.get("ranking_risk_evidence_scope") == "ALL_RANKED_COMPANIES"
+    rank_limit = req["top_n"] if current_scope else 5
+    if rank_index > rank_limit:
+        return None
+    fact_id = company_id + ".alpha.overextension_regime"
+    indexed = facts if facts is not None else {fact["id"]: fact for fact in req["facts"]}
+    risk_fact = indexed.get(fact_id)
+    if risk_fact is None or risk_fact.get("status") not in ("KNOWN", "KNOWN_ZERO"):
+        return None
+    risk = parse_response(str(risk_fact["value"]).encode("utf-8"))
+    percentiles = (
+        risk.get("trailing_return_60_scope_percentile"),
+        risk.get("trailing_return_120_scope_percentile"),
+    )
+    return fact_id if any(value is not None and float(value) >= 0.75 for value in percentiles) else None
+
+
 def issuer_mask_rules(identities):
     """Local display-only aliases; never alter source records or numeric facts.
 
@@ -294,7 +313,7 @@ def _make_request(spec, role, source_identity, reports=None, tool_receipts=None)
             "综合全部公司与各研究报告；比较商业质量、估值、近期变化、催化与反证，给出有理由的有序研究名单。"
             "可不足额；等待催化可入选但须解释；逐公司说明未入选原因。不决定买卖或仓位。"
             "必须分别面向30/60/90/120个交易日说明量价强势更像延续还是过度延伸/反转风险；"
-            "任一60/120日同池收益分位不低于0.75且排入前5时，必须引用该公司的overextension_regime事实并解释为何仍排入。"
+            "任一60/120日同池收益分位不低于0.75且排入最终Top10研究名单时，必须引用该公司的overextension_regime事实并解释为何仍排入。"
             "该分位只触发解释，不是扣分、门禁、线性权重或自动否决。"
         )
     real = spec["data_kind"] == "REAL_SOURCE"
@@ -338,6 +357,7 @@ def _make_request(spec, role, source_identity, reports=None, tool_receipts=None)
         }
     if role == LEAD:
         request.update(top_n=spec["top_n"], reports=reports)
+        request["ranking_risk_evidence_scope"] = "ALL_RANKED_COMPANIES"
         request["response_format"]["ranking"] = [{"company_id": "SELECTED_COMPANY", "status": "PRIORITY_RESEARCH or WAIT_FOR_CATALYST", "reason": "解释排序及等待理由；不超过top_n，可为空"}]
     if with_alpha and role in (QUANT, LEAD):
         import a_share_alpha as Alpha  # Alpha reuses digest/require; load after this module initializes.
@@ -793,17 +813,14 @@ def validate_response(value, req, *, tool_results=()):
             if referenced:
                 company = next(c for c in companies if c["company_id"] == item["company_id"])
                 Output.validate_text(item["reason"], company["claims"], cards)
-                if rank_index <= 5:
-                    risk_id = item["company_id"] + ".alpha.overextension_regime"
-                    risk_fact = facts.get(risk_id)
-                    if risk_fact is not None and risk_fact.get("status") in ("KNOWN", "KNOWN_ZERO"):
-                        risk = parse_response(str(risk_fact["value"]).encode("utf-8"))
-                        percentiles = (
-                            risk.get("trailing_return_60_scope_percentile"),
-                            risk.get("trailing_return_120_scope_percentile"),
-                        )
-                        if any(value is not None and float(value) >= 0.75 for value in percentiles):
-                            require(risk_id in company["claims"], "TOP5_OVEREXTENSION_EVIDENCE_REQUIRED")
+                risk_id = required_overextension_fact_id(
+                    req, item["company_id"], rank_index, facts
+                )
+                if risk_id is not None:
+                    error = ("TOP10_OVEREXTENSION_EVIDENCE_REQUIRED"
+                             if req.get("ranking_risk_evidence_scope") == "ALL_RANKED_COMPANIES"
+                             else "TOP5_OVEREXTENSION_EVIDENCE_REQUIRED")
+                    require(risk_id in company["claims"], error)
             ranking_ids.append(item["company_id"])
         require(len(ranking_ids) == len(set(ranking_ids)), "RANKING_DUPLICATE")
 

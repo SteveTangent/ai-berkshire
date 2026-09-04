@@ -257,6 +257,40 @@ def test_lead_cannot_override_quality_rules_and_can_keep_wait_or_empty_ranking()
     assert "EXEMPTION_BUSINESS_MODEL_EVIDENCE_REQUIRED" in codes(S.inspect(body, req))
 
 
+def test_current_structured_lead_requires_overextension_evidence_for_rank_six():
+    req = evidence_request(R.LEAD)
+    template = req["facts"][0]
+    scope = [f"C{index:03d}" for index in range(1, 7)]
+    req["comparison_scope"] = scope
+    req["top_n"] = 10
+    req["ranking_risk_evidence_scope"] = "ALL_RANKED_COMPANIES"
+    req["facts"] = [
+        dict(template, id=f"{cid}.base", company_id=cid)
+        for cid in scope
+    ]
+    risk_id = "C006.alpha.overextension_regime"
+    req["facts"].append(dict(
+        template,
+        id=risk_id,
+        company_id="C006",
+        kind="TEXT",
+        value=json.dumps({
+            "trailing_return_60_scope_percentile": 0.8,
+            "trailing_return_120_scope_percentile": 0.6,
+        }),
+    ))
+    body = example(req)
+    body["ranking"] = [
+        {"company_id": cid, "status": "PRIORITY_RESEARCH", "reason": "合成排序理由"}
+        for cid in scope
+    ]
+
+    inspection = S.inspect(body, req)
+    assert "TOP10_OVEREXTENSION_EVIDENCE_REQUIRED" in codes(inspection)
+    body["companies"][-1]["facts"].append(risk_id)
+    assert S.inspect(body, req)["machine_valid"]
+
+
 @pytest.fixture
 def structured_run(real_contract):
     original, _, root = real_contract
@@ -380,6 +414,14 @@ def test_complete_two_arms_use_two_financial_calls_and_share_native_work(structu
             assert client.payloads[1]["messages"][0]["content"] == S.FIXED_PROMPT
             assert S.PLAN_PROMPT not in str(client.payloads[1])
             assert "verified_calculations" in client.payloads[1]["messages"][-1]["content"]
+            for payload in client.payloads:
+                provider_text = json.dumps(payload, ensure_ascii=False)
+                assert '"price":' not in provider_text
+                assert '"target_price":' not in provider_text
+                assert '"last_close":' not in provider_text
+            scenario_text = client.payloads[0]["messages"][-1]["content"]
+            assert '"shares":' not in scenario_text
+            assert "pe_scenario_applicability" in scenario_text
         if role in R.NATIVE_ROLES:
             H.reuse_native_role(run, other, role, auth=approval)
     assert counts == [1, 2, 1, 1, 1]

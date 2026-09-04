@@ -138,6 +138,9 @@ scenarios=null and an explanation; never invent an alternative valuation.
 In rationale cite visible evidence IDs, not hand-calculated historical growth.
 Latest Q3 reporting is normally year-to-date, not the third quarter alone.
 Do not turn a forecast, announcement title or your scenario into a realized fact.
+Historical requests do not expose absolute share prices or share counts. Choose
+relative growth and PE assumptions from the frozen evidence; local code alone
+calculates any absolute target values.
 Do not call tools. The host calculates the scenarios with native financial_rigor
 and returns them for ONE final report. No retries or automatic fallback.
 """
@@ -540,6 +543,22 @@ def inspect(value, req, tool_results=()):
             eligibility = req.get("native_eligibility", {}).get(cid)
             if eligibility and eligibility["status"] != "PASS_STRICT" and cid not in confirmed:
                 errors.append(issue("NATIVE_ELIGIBILITY_NOT_CONFIRMED", f"ranking.{i}"))
+            risk_id = (
+                R.required_overextension_fact_id(req, cid, i + 1)
+                if req.get("ranking_risk_evidence_scope") == "ALL_RANKED_COMPANIES"
+                else None  # Do not retroactively change already-frozen V3 requests.
+            )
+            if risk_id is not None:
+                company = next(
+                    (row for row in value["companies"] if row["company_id"] == cid),
+                    None,
+                )
+                if company is None or risk_id not in company["facts"]:
+                    errors.append(issue(
+                        "TOP10_OVEREXTENSION_EVIDENCE_REQUIRED",
+                        f"ranking.{i}",
+                        company_id=cid,
+                    ))
     result["machine_valid"] = not any(e["severity"] == "ERROR" for e in errors)
     return result
 

@@ -1,0 +1,61 @@
+{
+  "schema": "BerkshireTop10HistoryTeamConfig.v3",
+  "approved_by": "user",
+  "approved_at": "2026-09-04",
+  "objective": "When separately started, run BerkshireStructuredResearch.v3 over the exact frozen 78-date P3 scopes, freeze each ordered Top10, and leave outcome collection for the post-freeze stage.",
+  "output_contract": "BerkshireStructuredResearch.v3",
+  "expected_date_count": 78,
+  "date_batches": [
+    ["20200116", "20200306", "20200320", "20200403", "20200521"],
+    ["20200604", "20200817", "20200831", "20200914", "20201020"],
+    ["20201117", "20201201", "20201215", "20210317", "20210331"],
+    ["20210415", "20210429", "20210518", "20210601", "20210616"],
+    ["20210630", "20210924", "20211015", "20211029", "20211112"],
+    ["20211126", "20211210", "20211224", "20220124", "20220314"],
+    ["20220413", "20220427", "20220516", "20220530", "20220712"],
+    ["20220906", "20220921", "20221012", "20221026", "20221123"],
+    ["20230223", "20230323", "20230524", "20230607", "20230621"],
+    ["20230804", "20230818", "20230901", "20231009", "20231023"],
+    ["20231120", "20231218", "20240102", "20240221", "20240320"],
+    ["20240403", "20240508", "20240620", "20240704", "20240718"],
+    ["20240815", "20240829", "20241104", "20241118", "20250219"],
+    ["20250305", "20250506", "20250520", "20250604", "20250702"],
+    ["20250730", "20250813", "20250924", "20251127", "20251211"],
+    ["20251225", "20260112", "20260126"]
+  ],
+  "reused_complete_dates": {},
+  "coverage_config": {
+    "path": "config/a_share_top10_history_coverage_p3_strict78.json",
+    "sha256": "2b71fea0492d391d50a83da40d0ca548ae8d21bb4f44704dbdf17d87ddbc1849"
+  },
+  "preflight_output": "docs/evaluation/2026-09-04-berkshire-p3-agent-top10-strict78-preparation/financial-tool-preflight.json",
+  "run_root_prefix": "local/berkshire-top10-p3-agent-strict78/batch-",
+  "active_scope_arm": "P3_PIT_DEFENSIVE_ONLY",
+  "operational_scope_minimum": 11,
+  "operational_scope_maximum": 64,
+  "specialist_batch_maximum": 20,
+  "maximum_dates_per_batch": 5,
+  "top_n": 10,
+  "agent": {
+    "model": "deepseek-v4-flash",
+    "maximum_concurrency": 2,
+    "retries": 0,
+    "fallback": false,
+    "maximum_calls_per_role_company_batch": 1
+  },
+  "historical_integrity": {
+    "issuer_and_calendar_masked": true,
+    "absolute_share_price_share_count_and_target_price_hidden_from_provider": true,
+    "provider_receives_outcome_fields": false,
+    "hosted_model_pretraining_cannot_be_frozen": true,
+    "restricted_diagnostic_not_standalone_alpha_proof": true,
+    "freeze_before_selected_security_outcome_collection": true,
+    "single_source_financial_rows_are_labeled_not_independent": true,
+    "specialist_company_coverage_is_exact_ordered_and_not_a_shortlist": true,
+    "specialist_batching_changes_transport_capacity_only": true,
+    "p3_is_consumed_unchanged_without_fill_or_rerank": true,
+    "outcome_known_development_set_not_fresh_lockbox": true
+  },
+  "execution_state": "PREPARED_NOT_STARTED",
+  "formal_purchase_enabled": false
+}

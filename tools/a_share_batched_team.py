@@ -2,12 +2,12 @@
 """Checkpointed batched Berkshire specialists plus one cross-company team lead.
 
 This is the minimum capacity adapter for the approved fork architecture.  It
-does not score, delete, or rank the frozen S/M/D scope.  Every specialist sees
-every company exactly once in role-specific masked/shuffled batches of at most
-12; only the final team lead receives merged specialist reports and may emit an
-ordered Top10.  Provider calls are Flash-only, at most two concurrent, with no
-automatic retry or fallback.  All requests, raw responses, failures and usage
-remain append-only under ``local``.
+does not score, delete, or rank the frozen active research scope.  Every
+specialist sees every company exactly once in role-specific masked/shuffled
+batches; only the final team lead receives merged specialist reports and may
+emit an ordered Top10.  Provider calls are Flash-only, at most two concurrent,
+with no automatic retry or fallback.  All requests, raw responses, failures
+and usage remain append-only under ``local``.
 """
 from __future__ import annotations
 
@@ -159,6 +159,26 @@ def _chunks(values: list[str], maximum: int = MAX_BATCH) -> list[list[str]]:
         rows[-1].insert(0, rows[-2].pop())
     R.require(all(2 <= len(row) <= maximum for row in rows), "INVALID_BATCH_CAPACITY")
     return rows
+
+
+def _lead_scope_instruction(active_scope_arm: str) -> tuple[dict[str, Any] | None, str]:
+    """Make the provider-visible admission identity explicit for the lead."""
+    if active_scope_arm == "P3_PIT_DEFENSIVE_ONLY":
+        return ({
+            "active_scope_arm": "P3_PIT_DEFENSIVE_ONLY",
+            "comparison_scope_is_complete_admission_scope": True,
+            "other_historical_scope_labels_are_evidence_only": True,
+            "membership_fill_truncation_or_rerank_before_lead": False,
+        }, (
+            " 本次专员报告来自同一P3完整范围的不重叠容量分批；它们不是候选投票。"
+            "comparison_scope就是本次唯一且完整的P3准入范围，你必须覆盖全部公司；"
+            "逐公司给出简洁综合，最后最多10家。其他历史范围标签只可作为证据，"
+            "不得据此扩大、删减或预先重排P3，也不得因某个角色意见自动否决。"
+        ))
+    return (None, (
+        " 本次专员报告来自不重叠的容量分批；它们不是候选投票。你必须覆盖全部公司，"
+        "逐公司给出简洁综合，最后最多10家；不要因行业状态、历史范围标签或某个角色意见自动否决。"
+    ))
 
 
 def _periods_by_date(path: Path) -> dict[str, dict[str, Any]]:
@@ -999,10 +1019,12 @@ def merge_specialists(root: Path) -> dict[str, Any]:
             "specialist_batch_maximum": plan["specialist_batch_maximum"],
             "all_companies_covered_by_each_role": True,
         }
-        request["fork_extension"] += (
-            " 本次专员报告来自不重叠的容量分批；它们不是候选投票。你必须覆盖全部公司，"
-            "逐公司给出简洁综合，最后最多10家；不要因行业状态、S/M/D标签或某个角色意见自动否决。"
+        admission, instruction = _lead_scope_instruction(
+            str(plan.get("active_scope_arm"))
         )
+        if admission is not None:
+            request["research_admission_contract"] = admission
+        request["fork_extension"] += instruction
         request["request_hash"] = R.digest({key: value for key, value in request.items() if key != "request_hash"})
         _save(root / day / "team-lead-request.json", request)
         outputs.append({"day": day, "merge_sha256": merge["merge_sha256"], "leader_request_hash": request["request_hash"]})
@@ -1283,8 +1305,11 @@ def _leader_normalized_response_path(day_root: Path, audit: Mapping[str, Any]) -
     return path
 
 
-def freeze(root: Path) -> dict[str, Any]:
+def freeze(root: Path, *, funded_capacity: int = 5) -> dict[str, Any]:
     plan, _ = _load_plan(root)
+    R.require(funded_capacity in (5, 10)
+              and funded_capacity <= int(plan["top_n"]),
+              "BATCH_FUNDED_CAPACITY_INVALID")
     days = []
     for day in plan["selected_dates"]:
         day_root = root / day
@@ -1311,20 +1336,25 @@ def freeze(root: Path) -> dict[str, Any]:
                 "symbol": identity["symbol"], "name": identity["name"],
                 "status": row["status"], "reason": row["reason"],
             })
-        days.append({
+        funded = top10[:funded_capacity]
+        frozen_day = {
             "day": day, "freeze_at": spec["freeze_at"],
             "active_scope_count": len(spec["comparison_scope"]),
             "full_input_sha256": R.digest(spec),
             "team_lead_request_sha256": request["request_hash"],
             "team_lead_raw_sha256": R.file_hash(raw_path),
             "ordered_top10": top10,
-            "funded_top5": top10[:5],
-        })
+            "funded_selection": funded,
+        }
+        if funded_capacity == 5:
+            frozen_day["funded_top5"] = funded  # Immutable v1 compatibility.
+        days.append(frozen_day)
     release = {
         "schema": FREEZE_SCHEMA,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "architecture_id": R.ARCHITECTURE_ID,
         "model_id": H.MODEL,
+        "funded_capacity": funded_capacity,
         "days": days,
         "capital_protocol_pending": True,
         "outcome_files_read": False,

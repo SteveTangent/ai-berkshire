@@ -252,6 +252,25 @@ def _dividend_rows(snapshots: list[dict[str, Any]], symbol: str) -> list[dict[st
     return rows
 
 
+def _raw_dividend_sources(run: Path, manifest: dict[str, Any]) -> dict[tuple[str, str], list[dict[str, Any]]]:
+    """Rebuild the immutable provider-row index used by source-bound repairs."""
+    result: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for query in manifest["queries"]:
+        if query["kind"] != "implemented_dividends":
+            continue
+        path = run / "public-outcomes" / (R.digest(query) + ".json")
+        snapshot = _load_snapshot(path, query)
+        for raw in snapshot["rows"]:
+            ex_date = _day(raw.get("dividOperateDate"), "dividend.operate")
+            result.setdefault((query["ts_code"], ex_date), []).append({
+                "source_id": SOURCE_ID, "query_sha256": R.digest(query),
+                "snapshot_file_sha256": R.file_hash(path),
+                "snapshot_payload_sha256": snapshot["payload_sha256"],
+                "raw_row_sha256": R.digest(raw),
+            })
+    return result
+
+
 def _apply_audited_outcome_supplements(securities: dict[str, dict[str, Any]],
                                        raw_dividend_index: dict[tuple[str, str], list[dict[str, Any]]],
                                        capital: dict[str, Any]) -> dict[str, Any] | None:
@@ -263,6 +282,8 @@ def _apply_audited_outcome_supplements(securities: dict[str, dict[str, Any]],
         "replace_incomplete_cash_dividend_with_issuer_total",
         "attach_bonus_share_tax_basis_from_issuer",
         "attach_share_action_tax_treatment_from_issuer",
+        "replace_misclassified_corporate_action_from_issuer",
+        "attach_corporate_action_reference_values_from_issuer",
     }
     allowed_value = binding_value.get("allowed_operations") if isinstance(binding_value, dict) else None
     R.require(isinstance(binding_value, dict)
@@ -291,6 +312,24 @@ def _apply_audited_outcome_supplements(securities: dict[str, dict[str, Any]],
     records_value = config.get("records")
     R.require(isinstance(records_value, list) and records_value,
               "OUTCOME_SUPPLEMENT_RECORDS_INVALID")
+    holding_policy_value = config.get("new_share_holding_period_policy")
+    holding_policy: dict[str, Any] | None = None
+    if holding_policy_value is not None:
+        R.require(isinstance(holding_policy_value, dict)
+                  and holding_policy_value.get("source_url", "").startswith(
+                      "https://tianjin.chinatax.gov.cn/")
+                  and holding_policy_value.get("rule_number") == "财税〔2012〕85号"
+                  and holding_policy_value.get("holding_period_basis")
+                      == "each_acquired_share_lot_from_acquisition_date_to_day_before_transfer"
+                  and holding_policy_value.get("included_acquisition") == "公积金转增股本"
+                  and holding_policy_value.get("new_share_acquisition_date") == "div_listdate"
+                  and holding_policy_value.get("fifo_on_transfer") is True,
+                  "OUTCOME_SUPPLEMENT_HOLDING_PERIOD_POLICY_INVALID")
+        holding_policy = cast(dict[str, Any], holding_policy_value)
+        holding_path = (R.ROOT / str(holding_policy.get("path"))).resolve()
+        R.require(holding_path.is_relative_to(R.ROOT.resolve())
+                  and R.file_hash(holding_path) == holding_policy.get("file_sha256"),
+                  "OUTCOME_SUPPLEMENT_HOLDING_PERIOD_FILE_CHANGED")
     records = cast(list[Any], records_value)
     applied: list[dict[str, Any]] = []
     seen: set[tuple[str, str, str]] = set()
@@ -326,15 +365,55 @@ def _apply_audited_outcome_supplements(securities: dict[str, dict[str, Any]],
         R.require(isinstance(issuer_value, dict)
                   and issuer_value.get("source_url", "").startswith("https://static.cninfo.com.cn/")
                   and issuer_value.get("ex_date") == ex_date
-                  and issuer_value.get("record_date") == row.get("record_date")
-                  and issuer_value.get("pay_date") == row.get("pay_date"),
+                  and issuer_value.get("record_date") == row.get("record_date"),
                   "OUTCOME_SUPPLEMENT_ISSUER_EVIDENCE_INVALID")
         issuer = cast(dict[str, Any], issuer_value)
         issuer_path = (R.ROOT / str(issuer.get("path"))).resolve()
         R.require(issuer_path.is_relative_to(R.ROOT.resolve())
                   and R.file_hash(issuer_path) == issuer.get("file_sha256"),
                   "OUTCOME_SUPPLEMENT_ISSUER_FILE_CHANGED")
-        if operation == "replace_incomplete_cash_dividend_with_issuer_total":
+        if operation == "replace_misclassified_corporate_action_from_issuer":
+            target_fields = [
+                "cash_div", "cash_div_tax", "stk_div", "stk_bo_rate",
+                "stk_co_rate", "pay_date", "div_listdate",
+            ]
+            expected = record.get("expected_values")
+            replacements = record.get("replacement_values")
+            R.require(record.get("target_fields") == target_fields
+                      and isinstance(expected, dict) and isinstance(replacements, dict)
+                      and list(expected) == target_fields and list(replacements) == target_fields
+                      and all(row.get(field) == expected[field] for field in target_fields)
+                      and issuer.get("pay_date") == replacements["pay_date"]
+                      and issuer.get("div_listdate") == replacements["div_listdate"]
+                      and issuer.get("distribution_source") == "capital_reserve_share_premium"
+                      and issuer.get("differential_distribution") is True
+                      and all(issuer.get(field) == replacements[field] for field in (
+                          "cash_div_tax", "stk_div", "stk_bo_rate", "stk_co_rate")),
+                      "OUTCOME_SUPPLEMENT_MISCLASSIFIED_ACTION_SOURCE_MISMATCH")
+            expected = cast(dict[str, Any], expected)
+            replacements = cast(dict[str, Any], replacements)
+            before_cash = _number(expected["cash_div_tax"], "dividend.cash_div_tax", allow_empty_zero=True)
+            before_stock = _number(expected["stk_div"], "dividend.stk_div", allow_empty_zero=True)
+            after_cash = _number(replacements["cash_div_tax"], "issuer.cash_div_tax", allow_empty_zero=True)
+            after_stock = _number(replacements["stk_div"], "issuer.stk_div", allow_empty_zero=True)
+            after_bonus = _number(replacements["stk_bo_rate"], "issuer.stk_bo_rate", allow_empty_zero=True)
+            after_reserve = _number(replacements["stk_co_rate"], "issuer.stk_co_rate", allow_empty_zero=True)
+            R.require(before_cash > 0 and before_stock == 0 and after_cash == 0
+                      and after_stock == after_reserve > 0 and after_bonus == 0,
+                      "OUTCOME_SUPPLEMENT_MISCLASSIFICATION_SHAPE_INVALID")
+            before_values = {field: row.get(field) for field in target_fields}
+            row.update(cast(dict[str, Any], replacements))
+            item = {
+                "record_id": record.get("record_id"), "ts_code": symbol, "ex_date": ex_date,
+                "operation": operation, "target_fields": target_fields,
+                "before_values": before_values, "after_values": replacements,
+                "before_row_sha256": before_sha, "after_row_sha256": R.digest(row),
+                "provider_source": source,
+                "issuer_source_url": issuer["source_url"], "issuer_file_sha256": issuer["file_sha256"],
+            }
+        elif operation == "replace_incomplete_cash_dividend_with_issuer_total":
+            R.require(issuer.get("pay_date") == row.get("pay_date"),
+                      "OUTCOME_SUPPLEMENT_ISSUER_EVIDENCE_INVALID")
             R.require(record.get("target_field") == "cash_div_tax"
                       and str(row.get("cash_div_tax")) == str(record.get("expected_value"))
                       and issuer.get("differential_distribution") is False,
@@ -355,6 +434,8 @@ def _apply_audited_outcome_supplements(securities: dict[str, dict[str, Any]],
                 "issuer_source_url": issuer["source_url"], "issuer_file_sha256": issuer["file_sha256"],
             }
         elif operation == "attach_bonus_share_tax_basis_from_issuer":
+            R.require(issuer.get("pay_date") == row.get("pay_date"),
+                      "OUTCOME_SUPPLEMENT_ISSUER_EVIDENCE_INVALID")
             R.require(record.get("target_field") == "bonus_share_taxable_value_per_share"
                       and issuer.get("distribution_source") == "undistributed_profit"
                       and issuer.get("div_listdate") == row.get("div_listdate")
@@ -409,7 +490,55 @@ def _apply_audited_outcome_supplements(securities: dict[str, dict[str, Any]],
                 "issuer_source_url": issuer["source_url"], "issuer_file_sha256": issuer["file_sha256"],
                 "tax_rule_source_url": tax["source_url"], "tax_rule_file_sha256": tax["file_sha256"],
             }
+        elif operation == "attach_corporate_action_reference_values_from_issuer":
+            R.require(issuer.get("pay_date") == row.get("pay_date")
+                      and record.get("target_fields") == [
+                          "reference_cash_div_tax", "reference_stk_div"]
+                      and record.get("raw_row_sha256") == E._canonical_sha256(row)
+                      and issuer.get("differential_distribution") is True
+                      and issuer.get("div_listdate") == row.get("div_listdate")
+                      and _number(row.get("cash_div_tax"), "dividend.cash_div_tax") > 0
+                      and _number(row.get("stk_div"), "dividend.stk_div", allow_empty_zero=True) == 0
+                      and _number(row.get("stk_bo_rate"), "dividend.stk_bo_rate", allow_empty_zero=True) == 0
+                      and _number(row.get("stk_co_rate"), "dividend.stk_co_rate", allow_empty_zero=True) == 0
+                      and str(issuer.get("cash_div_tax")) == str(row.get("cash_div_tax"))
+                      and str(issuer.get("stk_div")) == str(row.get("stk_div"))
+                      and str(issuer.get("reference_cash_div_tax")) == str(
+                          record.get("reference_cash_div_tax"))
+                      and str(issuer.get("reference_stk_div")) == str(record.get("reference_stk_div")),
+                      "OUTCOME_SUPPLEMENT_REFERENCE_ACTION_SOURCE_MISMATCH")
+            reference_cash = _number(record.get("reference_cash_div_tax"),
+                                     "supplement.reference_cash_div_tax", allow_empty_zero=True)
+            reference_stock = _number(record.get("reference_stk_div"),
+                                      "supplement.reference_stk_div", allow_empty_zero=True)
+            raw_cash = _number(row.get("cash_div_tax"), "dividend.cash_div_tax")
+            R.require(reference_cash >= 0 and reference_stock >= 0
+                      and (reference_cash != raw_cash or reference_stock != 0),
+                      "OUTCOME_SUPPLEMENT_REFERENCE_ACTION_NOT_DIFFERENTIAL")
+            evidence = {
+                "ts_code": symbol, "ex_date": ex_date,
+                "raw_row_sha256": record["raw_row_sha256"],
+                "source_sha256": issuer["file_sha256"],
+                "cash_div_tax": row["cash_div_tax"], "stk_div": row["stk_div"],
+                "stk_bo_rate": row["stk_bo_rate"], "stk_co_rate": row["stk_co_rate"],
+                "reference_cash_div_tax": str(record["reference_cash_div_tax"]),
+                "reference_stk_div": str(record["reference_stk_div"]),
+            }
+            existing = security.setdefault("corporate_action_evidence", [])
+            R.require(not any(item.get("ts_code") == symbol and item.get("ex_date") == ex_date
+                              for item in existing), "DUPLICATE_CORPORATE_ACTION_EVIDENCE")
+            existing.append(evidence)
+            item = {
+                "record_id": record.get("record_id"), "ts_code": symbol, "ex_date": ex_date,
+                "operation": operation, "target_fields": record["target_fields"],
+                "before_row_sha256": before_sha, "after_row_sha256": R.digest(row),
+                "provider_source": source, "corporate_action_evidence": evidence,
+                "corporate_action_evidence_sha256": E._canonical_sha256(evidence),
+                "issuer_source_url": issuer["source_url"], "issuer_file_sha256": issuer["file_sha256"],
+            }
         else:
+            R.require(issuer.get("pay_date") == row.get("pay_date"),
+                      "OUTCOME_SUPPLEMENT_ISSUER_EVIDENCE_INVALID")
             bonus_rate = _number(row.get("stk_bo_rate"), "dividend.stk_bo_rate", allow_empty_zero=True)
             reserve_rate = _number(row.get("stk_co_rate"), "dividend.stk_co_rate", allow_empty_zero=True)
             stock_rate = _number(row.get("stk_div"), "dividend.stk_div", allow_empty_zero=True)
@@ -435,6 +564,36 @@ def _apply_audited_outcome_supplements(securities: dict[str, dict[str, Any]],
                 "cash_div_tax": row["cash_div_tax"], "stk_div": row["stk_div"],
                 "stk_bo_rate": row["stk_bo_rate"], "stk_co_rate": row["stk_co_rate"],
             }
+            if holding_policy is not None:
+                evidence.update({
+                    "new_share_holding_period_basis": holding_policy["holding_period_basis"],
+                    "new_share_acquisition_date": row["div_listdate"],
+                    "holding_period_policy_source_sha256": holding_policy["file_sha256"],
+                })
+            differential = issuer.get("differential_distribution", False)
+            if differential is True:
+                reference_cash = _number(record.get("reference_cash_div_tax"),
+                                         "supplement.reference_cash_div_tax", allow_empty_zero=True)
+                reference_stock = _number(record.get("reference_stk_div"),
+                                          "supplement.reference_stk_div", allow_empty_zero=True)
+                R.require(str(issuer.get("reference_cash_div_tax")) == str(
+                              record.get("reference_cash_div_tax"))
+                          and str(issuer.get("reference_stk_div")) == str(
+                              record.get("reference_stk_div"))
+                          and reference_cash >= 0 and reference_stock >= 0
+                          and (reference_cash != _number(row.get("cash_div_tax"),
+                                                        "dividend.cash_div_tax", allow_empty_zero=True)
+                               or reference_stock != stock_rate),
+                          "OUTCOME_SUPPLEMENT_REFERENCE_ACTION_SOURCE_MISMATCH")
+                evidence["reference_cash_div_tax"] = str(record["reference_cash_div_tax"])
+                evidence["reference_stk_div"] = str(record["reference_stk_div"])
+            else:
+                R.require(differential in {False, None}
+                          and record.get("reference_cash_div_tax") is None
+                          and record.get("reference_stk_div") is None
+                          and issuer.get("reference_cash_div_tax") is None
+                          and issuer.get("reference_stk_div") is None,
+                          "OUTCOME_SUPPLEMENT_UNEXPECTED_REFERENCE_ACTION")
             tax_rule_files = []
             if bonus_rate > 0:
                 bonus_basis = _number(record.get("bonus_share_taxable_value_per_share"),
@@ -532,6 +691,8 @@ def _apply_audited_outcome_supplements(securities: dict[str, dict[str, Any]],
         applied.append(item)
     return {
         "config_file_sha256": R.file_hash(config_path), "applied_records": applied,
+        "new_share_holding_period_policy_sha256": (
+            holding_policy["file_sha256"] if holding_policy is not None else None),
         "raw_price_source_changed": False, "candidate_membership_changed": False,
         "asv3_strategy_used": False,
     }

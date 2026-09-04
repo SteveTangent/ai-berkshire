@@ -21,3 +21,5 @@ def test_retired_sector_gate_language_is_not_in_current_skill():
     assert "弱行业只有结构财务与防御标签同时成立时列为观察" not in text
     assert "研究范围目标11—30家" not in text
     assert "全部唯一S/M/D代表进入付费分批研究" not in text
+    assert "其他S/M标签" not in text
+    assert "历史S/M/D全集" not in text

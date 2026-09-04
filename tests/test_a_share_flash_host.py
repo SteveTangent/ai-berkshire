@@ -46,6 +46,43 @@ def test_leader_tool_compaction_keeps_exact_assumptions_and_results(as_text):
         H.leader_evidence_view(dict(card, value={"incorrect":True}), {})
 
 
+def test_historical_calculation_view_hides_absolute_prices_without_mutating_receipt():
+    result = [{
+        "company_id":"C001", "operation":"three_scenario",
+        "result":{
+            "price":"10.00", "target_price":"12.50",
+            "price_change_pct":"25.0", "nested":{"last_close":"9.80"},
+        },
+    }]
+    original = copy.deepcopy(result)
+    view = H._calculation_view(result, hide_absolute_price=True)
+    encoded = json.dumps(view, ensure_ascii=False)
+    assert '"price"' not in encoded
+    assert '"target_price"' not in encoded
+    assert '"last_close"' not in encoded
+    assert view[0]["result"]["price_change_pct"] == "25.0"
+    assert result == original
+
+
+def test_scenario_input_view_exposes_applicability_not_price_or_share_count():
+    inputs = {
+        "C001":{"price":"10", "shares":"100", "eps":"1",
+                "eps_period":"FY0", "eps_basis":"annual"},
+        "C002":{"price":"20", "shares":"200", "eps":"0",
+                "eps_period":"FY0", "eps_basis":"annual"},
+        "C003":{"price":"30", "shares":"300", "eps":None,
+                "eps_period":None, "eps_basis":None},
+    }
+    view = H._scenario_input_view(inputs, ["C001", "C002", "C003"])
+    assert [view[c]["pe_scenario_applicability"] for c in view] == [
+        "APPLICABLE_POSITIVE_EPS",
+        "NOT_APPLICABLE_NONPOSITIVE_EPS",
+        "NOT_APPLICABLE_MISSING_EPS",
+    ]
+    assert all("price" not in row and "shares" not in row and "eps" not in row
+               for row in view.values())
+
+
 def auth(spec):
     return {"schema":"BerkshireFlashAuthorization.v1", "approved":True,"approved_by":"user",
             "model_id":H.MODEL,"endpoint":H.ENDPOINT,"freeze_times":[spec["freeze_at"]],
@@ -476,6 +513,8 @@ def test_historical_prompt_blocks_calendar_code_price_rank_and_future_fields(rea
         "SECURITY_CODE": "000002.SZ",
         "CALENDAR_IDENTITY": "截至2024年研究",
         "FORBIDDEN_HISTORICAL_PROVIDER_FIELD": '{"last_close":12.34}',
+        "FORBIDDEN_HISTORICAL_PROVIDER_FIELD_PRICE": '{"price":12.34}',
+        "FORBIDDEN_HISTORICAL_PROVIDER_FIELD_TARGET": '{"target_price":15.00}',
         "FORBIDDEN_HISTORICAL_PROVIDER_FIELD_2": '{"future_return":0.5}',
     }
     for label, text in blocked.items():
@@ -493,7 +532,7 @@ def test_real_historical_request_carries_residual_memory_boundary(real_contract)
     assert "future return or outcome" in mask["forbidden"]
 
 
-def test_top5_overextension_requires_the_derived_evidence_card(real_contract):
+def test_top10_overextension_requires_the_derived_evidence_card(real_contract):
     spec,_,_=real_contract
     req=R._make_request(spec,R.LEAD,R.identity(),reports={})
     risk_id="C003.alpha.overextension_regime"
@@ -507,7 +546,9 @@ def test_top5_overextension_requires_the_derived_evidence_card(real_contract):
     body=response(req)
     body["model_id"]=H.MODEL
     body["ranking"]=[{"company_id":"C003","status":"WAIT_FOR_CATALYST","reason":"合成等待理由"}]
-    with pytest.raises(R.ContractError,match="TOP5_OVEREXTENSION_EVIDENCE_REQUIRED"):
+    assert req["ranking_risk_evidence_scope"] == "ALL_RANKED_COMPANIES"
+    assert "最终Top10研究名单" in req["fork_extension"]
+    with pytest.raises(R.ContractError,match="TOP10_OVEREXTENSION_EVIDENCE_REQUIRED"):
         R.validate_response(body,req)
     selected=next(c for c in body["companies"] if c["company_id"]=="C003")
     selected["claims"].append(risk_id)

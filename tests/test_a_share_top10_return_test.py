@@ -78,3 +78,22 @@ def test_capital_and_slot_budgets_cannot_silently_disagree():
     c["slot_budget_cny_including_entry_costs"]="30000"
     with pytest.raises(T.R.ContractError,match="CAPITAL_SLOTS"):
         T.execution_protocol(c,5)
+
+
+def test_top10_protocol_is_explicit_and_uses_ten_equal_slots():
+    c=capital()
+    c.update(maximum_positions=10,
+             selection="first_up_to_ten_in_immutable_team_lead_order",
+             slot_budget_cny_including_entry_costs="10000")
+    rules=T.execution_protocol(c,10)
+    assert rules["event_notional_cny"]=="10000"
+    assert rules["expected_candidates_per_period"]==10
+
+
+def test_unsupported_position_count_cannot_become_an_implicit_new_protocol():
+    c=capital()
+    c.update(maximum_positions=7,
+             selection="first_up_to_seven_in_immutable_team_lead_order",
+             slot_budget_cny_including_entry_costs=str(Decimal("100000")/7))
+    with pytest.raises(T.R.ContractError,match="UNSUPPORTED_SELECTION"):
+        T.execution_protocol(c,7)

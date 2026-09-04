@@ -856,6 +856,66 @@ class CandidateEventStudyTests(unittest.TestCase):
                 self.assertEqual(Decimal(event["cash_dividend_tax"]), 0)
                 self.assertEqual(Decimal(event["bonus_share_tax"]), 60 if first_kind == "bonus" else 40)
 
+    def test_newly_listed_shares_use_their_own_acquisition_lot_for_later_dividend_tax(self):
+        data = payload(start="2023-01-02", session_count=90)
+        rules = no_trading_costs(protocol(horizons=[60]))
+        first = add_action(data, cash="0", stock="1", record_index=40, ex_index=41,
+                           pay_index=None, list_index=41)
+        first["stk_bo_rate"], first["stk_co_rate"] = "0", "1"
+        second = add_action(data, cash="1", record_index=50, ex_index=51, pay_index=52)
+        price_from(data, 41, "5")
+        price_from(data, 51, "4")
+        add_action_evidence(
+            data, rules, first,
+            share_premium_capital_reserve_non_taxable=True,
+            new_share_holding_period_basis=(
+                "each_acquired_share_lot_from_acquisition_date_to_day_before_transfer"),
+            new_share_acquisition_date=first["div_listdate"],
+            holding_period_policy_source_sha256="c" * 64,
+        )
+        add_action_evidence(data, rules, second)
+
+        event = self.first_event(data, rules)
+        self.assertEqual(event["status"], "COMPLETE")
+        self.assertEqual(Decimal(event["exit_shares"]), 200)
+        self.assertEqual(Decimal(event["cash_dividend_gross"]), 200)
+        self.assertEqual(Decimal(event["cash_dividend_tax"]), 30)
+        taxable_action = event["corporate_actions"][1]
+        self.assertIsNone(taxable_action["dividend_tax_rate"])
+        self.assertEqual(
+            [Decimal(lot["dividend_tax_rate"]) for lot in taxable_action["dividend_tax_lots"]],
+            [Decimal("0.10"), Decimal("0.20")],
+        )
+        self.assertEqual(
+            event["corporate_actions"][0]["new_share_acquisition_date"],
+            first["div_listdate"],
+        )
+
+    def test_new_share_holding_period_proof_is_exact_and_source_bound(self):
+        for case in ("missing", "wrong_date", "bad_hash", "legacy_collision"):
+            with self.subTest(case=case):
+                data, rules = payload(), no_trading_costs(protocol())
+                action = add_action(data, cash="0", stock="1", pay_index=None, list_index=4)
+                proof = add_action_evidence(
+                    data, rules, action,
+                    share_premium_capital_reserve_non_taxable=True,
+                    new_share_holding_period_basis=(
+                        "each_acquired_share_lot_from_acquisition_date_to_day_before_transfer"),
+                    new_share_acquisition_date=action["div_listdate"],
+                    holding_period_policy_source_sha256="c" * 64,
+                )
+                if case == "missing":
+                    proof.pop("new_share_acquisition_date")
+                elif case == "wrong_date":
+                    proof["new_share_acquisition_date"] = data["calendar_sessions"][5]
+                elif case == "bad_hash":
+                    proof["holding_period_policy_source_sha256"] = "bad"
+                else:
+                    proof["holding_period_inherits_original"] = True
+                bind_action_evidence(data, rules)
+                with self.assertRaisesRegex(E.StudyContractError, "INVALID_NEW_SHARE_HOLDING_PERIOD_EVIDENCE"):
+                    E.run_study(data, rules)
+
     def test_cash_precision_is_explicit_cash_only_and_leaves_raw_and_reference_unchanged(self):
         data, rules, _ = cash_precision_fixture()
         original = canonical_sha256(data)

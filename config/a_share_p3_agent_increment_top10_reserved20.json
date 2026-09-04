@@ -1,0 +1,49 @@
+{
+  "schema": "BerkshireP3AgentIncrementTop10Config.v1",
+  "approved_by": "user",
+  "approval_record": "2026-09-04: make Top10 the sole primary funded capacity; measure the same frozen 20-date P3 scope against the already-frozen Agent Top10 without another model call.",
+  "base_capital_protocol": {
+    "path": "third_party/ai-berkshire/config/a_share_top10_p3_agent_reserved20_capital_protocol_supplemented.json",
+    "sha256": "d614e54be1c86145f60c8f8046c0adf43d9028ae733201bf5d97af7824540e8b"
+  },
+  "frozen_agent_top10": {
+    "path": "third_party/ai-berkshire/local/berkshire-top10-p3-agent-reserved20/frozen-top10.json",
+    "sha256": "ad5f46d5dffaccb0da0b0781e8641466bea342ac29c6f49fdfef1ac44b99730f"
+  },
+  "p3_scope_source": {
+    "path": "docs/evaluation/2026-09-03-berkshire-p3-agent-reserved20/artifacts/p3-agent-scopes.json.gz",
+    "sha256": "031835a1a74b91a6a0810d14c27cb7428301303b65a2f13833b72cabb4a29a52"
+  },
+  "existing_audited_outcomes": {
+    "path": "third_party/ai-berkshire/local/berkshire-top10-p3-agent-reserved20/return-validation-complete-v2/public-outcome-source.json",
+    "sha256": "70f2e83e4ac90b5f4a81068bb431144eea217b00d221b91ea628668181e968c3"
+  },
+  "run_root": "third_party/ai-berkshire/local/berkshire-top10-p3-agent-reserved20/p3-agent-increment-top10-v1",
+  "funded_protocol_overrides": {
+    "maximum_positions": 10,
+    "selection": "first_up_to_ten_in_immutable_team_lead_order",
+    "slot_budget_cny_including_entry_costs": "10000"
+  },
+  "control": "same_date_all_pre_outcome_frozen_P3_memberships_date_equal_security_events",
+  "primary_comparison": "agent_top10_minus_all_P3_same_date_mean_net_return",
+  "measurement_horizons_trading_days": [30, 60, 90, 120],
+  "primary_horizons_trading_days": [30, 90],
+  "public_outcome_source": "credential_free_baostock",
+  "same_date_p3_outcome_supplements": {
+    "path": "config/a_share_p3_same_date_outcome_supplements.json",
+    "file_sha256": "55af219a6c513bd657748ff1c8b5ce80577910ade099706335fe2ef3f477af87",
+    "allowed_operations": [
+      "replace_misclassified_corporate_action_from_issuer",
+      "attach_corporate_action_reference_values_from_issuer",
+      "attach_share_action_tax_treatment_from_issuer"
+    ],
+    "raw_price_source_changed": false,
+    "candidate_membership_changed": false,
+    "asv3_strategy_used": false
+  },
+  "reuse_only_when_full_required_date_range_is_covered": true,
+  "agent_calls": 0,
+  "rerank": false,
+  "top5_primary_or_secondary_arm": false,
+  "formal_purchase_enabled": false
+}
