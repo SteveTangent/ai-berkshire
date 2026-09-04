@@ -1,0 +1,77 @@
+{
+  "schema_version": "AsharePostScreenSelectorAblationPolicy.v1",
+  "policy_id": "berkshire_post_screen_selector_six_arm_v1",
+  "authorized_at": "2026-09-04",
+  "authorization": "Compare six deterministic post-Berkshire candidate reducers on the already frozen strict PIT dates, with no model calls and with every list frozen before outcomes are read.",
+  "posture": "DEVELOPMENT_DIAGNOSTIC_NOT_AGENT_TOP10_NOT_TRADE_NOT_ALPHA_PROOF",
+  "arm_order": [
+    "K3_COMMON5_SEQUENTIAL_FUNNEL",
+    "H1_MINERVINI_SEPA_WATCHLIST_PROXY",
+    "K1_COMMON5_MAXIMIN",
+    "H3_AFZAL_PRICE_VOLUME_PROXY",
+    "P3_PIT_DEFENSIVE_ONLY",
+    "H2_OLIVER_CPA_READY_PROXY"
+  ],
+  "history": {
+    "calendar_sessions": 321,
+    "minimum_close_sessions": 253,
+    "require_bar_on_freeze_date": true,
+    "require_positive_amount_on_freeze_date": true,
+    "amount_recent_sessions": 5,
+    "amount_baseline_sessions": 20,
+    "minimum_recent_amount_observations": 4,
+    "minimum_baseline_amount_observations": 15
+  },
+  "common5": {
+    "channels": [
+      "PIT_INDUSTRY_RELATIVE_STRENGTH_60",
+      "PRICE_TREND_TEMPLATE_MARGIN",
+      "RISK_ADJUSTED_MOMENTUM_120_SKIP5",
+      "DUAL_MARKET_AND_INDUSTRY_RELATIVE_STRENGTH_120",
+      "BASE_VOLUME_VOLATILITY_SETUP"
+    ],
+    "sequential_thresholds": {
+      "industry_strength_percentile": 0.40,
+      "trend_percentile": 0.40,
+      "risk_adjusted_momentum_percentile": 0.40,
+      "dual_relative_strength_percentile": 0.50,
+      "setup_percentile": 0.35
+    }
+  },
+  "minervini_proxy": {
+    "minimum_dual_relative_strength_percentile": 0.70,
+    "minimum_fraction_of_252_close_high": 0.75,
+    "minimum_multiple_of_252_close_low": 1.30,
+    "maximum_volatility_ratio_20_to_60": 0.85,
+    "maximum_amount_ratio_5_to_prior20": 0.85
+  },
+  "oliver_proxy": {
+    "base_ready_maximum_pivot_gap": 0.05,
+    "maximum_volatility_ratio_20_to_60": 0.85,
+    "breakout_minimum_amount_ratio": 1.20,
+    "pullback_touch_tolerance": 0.02
+  },
+  "afzal_proxy": {
+    "maximum_absolute_pivot_gap": 0.05,
+    "maximum_volatility_ratio_20_to_60": 0.85,
+    "maximum_dry_up_amount_ratio": 0.85,
+    "minimum_breakout_amount_ratio": 1.20,
+    "minimum_dual_relative_strength_percentile": 0.60
+  },
+  "capacity_views": {
+    "primary": "MATCH_EACH_DATE_P3_ACTUAL_COUNT",
+    "sensitivity": "FIXED_TOP40_WITHOUT_FORCE_FILL",
+    "fixed_top_n": 40,
+    "insufficient_history_action": "EXCLUDE_AND_REPORT_NO_IMPUTATION_NO_FORCE_FILL",
+    "p3_sensitivity_action": "KEEP_NATIVE_P3_LIST_BECAUSE_P3_HAS_NO_CROSS_INDUSTRY_RANK"
+  },
+  "industry_relative_strength_scope": "SAME_DATE_FROZEN_N0_MEMBERS_WITH_PIT_OFFICIAL_CSRC_MAJOR_CLASS",
+  "outcomes_allowed": false,
+  "return_based_tuning_allowed": false,
+  "model_allowed": false,
+  "agent_allowed": false,
+  "network_allowed": false,
+  "automatic_retry_allowed": false,
+  "fallback_allowed": false,
+  "formal_purchase_enabled": false
+}
