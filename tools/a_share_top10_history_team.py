@@ -27,7 +27,15 @@ from a_share_research_data import load_credentials
 
 CONFIG_SCHEMAS = frozenset(("BerkshireTop10HistoryTeamConfig.v1",
                             "BerkshireTop10HistoryTeamConfig.v3"))
-ACTIVE_SCOPE_ARMS = frozenset(("L0_ALL_CURRENT_SMD", "P3_PIT_DEFENSIVE_ONLY"))
+ACTIVE_SCOPE_ARMS = frozenset((
+    "L0_ALL_CURRENT_SMD",
+    "P3_PIT_DEFENSIVE_ONLY",
+    "K3_COMMON5_SEQUENTIAL_FUNNEL",
+))
+FINANCIAL_SLICE_SCHEMAS = frozenset((
+    "BerkshireP3AgentFinancialSlice.v1",
+    "BerkshireK3AgentFinancialSlice.v1",
+))
 BATCH_FREEZE_SCHEMA = "BerkshireTop10HistoryBatchFreeze.v1"
 PROJECT = R.ROOT.parent.parent
 ROLES = R.RESEARCHERS
@@ -119,7 +127,7 @@ def _source_financial_records(
     records = embedded.get("records")
     R.require(
         supplied == R.digest(body)
-        and embedded.get("schema_version") == "BerkshireP3AgentFinancialSlice.v1"
+        and embedded.get("schema_version") in FINANCIAL_SLICE_SCHEMAS
         and embedded.get("freeze_at") == source.get("freeze_at")
         and isinstance(records, list)
         and embedded.get("returns_loaded") is False
@@ -324,6 +332,7 @@ def _material(day: str, source: Mapping[str, Any], source_binding: Mapping[str, 
             "factor_confirmation": company.get("factor_confirmation"),
             "macd_state": (company.get("macd") or {}).get("status"),
             "leader_labels": company.get("leader_labels"),
+            "k3_selector_evidence": company.get("k3_selector_evidence"),
             "methodology_limitations": list(scopes.get("known_methodology_limitations") or []),
             "interpretation": "Backward-looking evidence at T close, not a forecast, score, gate or buy signal.",
         }

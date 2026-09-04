@@ -34,10 +34,11 @@ def test_v3_uses_current_contract_without_reusing_different_universes():
     assert pending == requested and reused == []
 
 
-def test_history_team_allows_versioned_p3_scope_without_changing_smd_configs():
+def test_history_team_allows_versioned_research_scopes_without_changing_smd_configs():
     assert Team.ACTIVE_SCOPE_ARMS == {
         "L0_ALL_CURRENT_SMD",
         "P3_PIT_DEFENSIVE_ONLY",
+        "K3_COMMON5_SEQUENTIAL_FUNNEL",
     }
 
 

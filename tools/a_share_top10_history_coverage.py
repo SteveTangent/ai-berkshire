@@ -17,7 +17,15 @@ import a_share_top10_research as R
 PROJECT = R.ROOT.parent.parent
 SCHEMA = "BerkshireTop10HistoryCoverageConfig.v1"
 RESULT_SCHEMA = "BerkshireTop10HistoryCoverageAudit.v1"
-ACTIVE_SCOPE_ARMS = frozenset(("L0_ALL_CURRENT_SMD", "P3_PIT_DEFENSIVE_ONLY"))
+ACTIVE_SCOPE_ARMS = frozenset((
+    "L0_ALL_CURRENT_SMD",
+    "P3_PIT_DEFENSIVE_ONLY",
+    "K3_COMMON5_SEQUENTIAL_FUNNEL",
+))
+FINANCIAL_SLICE_SCHEMAS = frozenset((
+    "BerkshireP3AgentFinancialSlice.v1",
+    "BerkshireK3AgentFinancialSlice.v1",
+))
 
 
 def _compact_sha256(value: Any) -> str:
@@ -138,7 +146,7 @@ def _financial_symbols(day: str, source: Mapping[str, Any]) -> set[str]:
     records = embedded.get("records")
     R.require(
         supplied == R.digest(body)
-        and embedded.get("schema_version") == "BerkshireP3AgentFinancialSlice.v1"
+        and embedded.get("schema_version") in FINANCIAL_SLICE_SCHEMAS
         and isinstance(records, list)
         and embedded.get("returns_loaded") is False
         and embedded.get("model_calls_made") == 0
