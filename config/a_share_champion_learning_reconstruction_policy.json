@@ -1,0 +1,94 @@
+{
+  "schema_version": "AshareChampionLearningReconstructionPolicy.v1",
+  "policy_id": "a_share_champion_learning_public_rules_v1",
+  "authorized_at": "2026-09-04",
+  "authorization": "Reconstruct three deterministic, publicly described technical methods after the frozen native Berkshire quality screen; freeze natural signals before outcomes, retain P3/K1/K3 as unchanged references, and make no Agent or model calls.",
+  "posture": "EDUCATIONAL_PUBLIC_RULE_RECONSTRUCTION_NOT_OFFICIAL_CHAMPION_SYSTEM_NOT_AGENT_TOP10_NOT_TRADE",
+  "arm_order": [
+    "M1_MINERVINI_TECHNICAL_PUBLIC_V1",
+    "A1_AFZAL_PRICE_VOLUME_PUBLIC_V1",
+    "O1_OLIVER_DAILY_CPA_PUBLIC_V1"
+  ],
+  "history": {
+    "calendar_sessions": 321,
+    "minimum_sessions_by_arm": {
+      "M1_MINERVINI_TECHNICAL_PUBLIC_V1": 253,
+      "A1_AFZAL_PRICE_VOLUME_PUBLIC_V1": 151,
+      "O1_OLIVER_DAILY_CPA_PUBLIC_V1": 126
+    },
+    "require_observed_bar_on_freeze_date": true,
+    "require_positive_amount_on_freeze_date": true,
+    "amount_recent_sessions": 5,
+    "amount_baseline_sessions": 20,
+    "minimum_recent_amount_observations": 4,
+    "minimum_baseline_amount_observations": 15,
+    "suspension_alignment": "FORWARD_FILL_LAST_OHLC_WITH_ZERO_AMOUNT_AFTER_LISTING_ONLY"
+  },
+  "relative_strength": {
+    "lookback_sessions": 120,
+    "definition": "MIN_OF_STOCK_MINUS_CSI300_AND_STOCK_MINUS_PIT_INDUSTRY_MEDIAN",
+    "percentile_scope": "SAME_DATE_FROZEN_NATIVE_BERKSHIRE_POOL"
+  },
+  "minervini_technical": {
+    "minimum_relative_strength_percentile": 0.70,
+    "minimum_fraction_of_252_high": 0.75,
+    "minimum_multiple_of_252_low": 1.30,
+    "ready_pivot_gap_range": [-0.10, 0.0],
+    "breakout_pivot_gap_range": [0.0, 0.05],
+    "maximum_atr20_to_atr60_ratio": 0.85,
+    "maximum_ready_amount_ratio_5_to_prior20": 0.85,
+    "minimum_breakout_amount_ratio_5_to_prior20": 1.20,
+    "public_rule_scope": "TECHNICAL_TREND_TEMPLATE_PLUS_CAUSAL_VCP_READY_OR_BREAKOUT;NO_EARNINGS_ESTIMATE_OR_PRIVATE_SEPA_RULES"
+  },
+  "afzal_price_volume": {
+    "minimum_relative_strength_percentile": 0.60,
+    "maximum_base_depth_20": 0.20,
+    "maximum_range5_to_range20_ratio": 0.55,
+    "ready_pivot_gap_range": [-0.05, 0.0],
+    "breakout_pivot_gap_range": [0.0, 0.05],
+    "maximum_ready_amount_ratio_5_to_prior20": 0.85,
+    "minimum_breakout_amount_ratio_5_to_prior20": 1.20,
+    "public_rule_scope": "POST_BERKSHIRE_PRICE_VOLUME_BASE_READY_OR_BREAKOUT;NO_PRIVATE_DISCRETIONARY_SYSTEM"
+  },
+  "oliver_daily_cpa": {
+    "ema_fast_sessions": 10,
+    "ema_slow_sessions": 20,
+    "atr_sessions": 14,
+    "pivot_sessions": 20,
+    "wedge_pop_pivot_sessions": 10,
+    "wedge_pop_after_drop_sessions": 20,
+    "first_crossback_after_cycle_sessions": 40,
+    "first_crossback_touch_tolerance": 0.02,
+    "wedge_drop_atr_multiple": 1.50,
+    "exhaustion_atr_multiple": 2.00,
+    "minimum_breakout_amount_ratio_5_to_prior20": 1.20,
+    "minimum_wedge_pop_amount_ratio_5_to_prior20": 1.00,
+    "minimum_relative_strength_percentile": 0.50,
+    "entry_states": ["WEDGE_POP", "BASE_BREAK", "FIRST_CROSSBACK"],
+    "public_rule_scope": "CAUSAL_DAILY_STATE_MACHINE;NO_PRIVATE_RULES_NO_INTRADAY_OR_WEEKLY_CONFIRMATION"
+  },
+  "market_regime": {
+    "definition": "CSI300_CLOSE_VS_SMA50_VS_SMA200",
+    "usage": "ANNOTATION_ONLY_NOT_A_GATE"
+  },
+  "capacity_diagnostic": {
+    "secondary_view": "MATCH_EACH_DATE_FROZEN_P3_COUNT_WITHOUT_FORCE_FILL",
+    "natural_signal_view_is_primary": true,
+    "ranked_non_signal_fill_is_not_a_strategy_claim": true,
+    "insufficient_history_action": "EXCLUDE_AND_REPORT_NO_IMPUTATION_NO_FORCE_FILL"
+  },
+  "public_sources": {
+    "minervini": "https://minerviniselect.com/strategy.php",
+    "afzal": "https://afzallokhandwala.com/system/",
+    "oliver": "https://kelltrading.com/",
+    "competition_standings": "https://financial-competitions.com/previousstandings/2021/1/13/december-2020-standings"
+  },
+  "outcomes_allowed": false,
+  "return_based_tuning_allowed": false,
+  "model_allowed": false,
+  "agent_allowed": false,
+  "network_allowed": false,
+  "automatic_retry_allowed": false,
+  "fallback_allowed": false,
+  "formal_purchase_enabled": false
+}
