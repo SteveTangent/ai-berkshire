@@ -188,7 +188,9 @@ def build_period(
         "schema_version": SCOPE_SCHEMA,
         "posture": "FROZEN_K3_TOP40_RESTRICTED_HISTORICAL_AGENT_SCOPE",
         "freeze_date": day,
-        "classification": deepcopy(pit_scopes["classification"]),
+        "classification": deepcopy(
+            cast(Mapping[str, Any], pit_scopes["baseline"])["classification"]
+        ),
         "active_scope_arm": K3_ARM,
         "arm_order": [K3_ARM],
         "arms": [k3_arm],

@@ -31,7 +31,7 @@ def test_k3_scope_preserves_top40_and_only_exposes_normalized_selector_evidence(
     ]
     pit = _signed({
         "freeze_date": "20200102",
-        "classification": {},
+        "baseline": {"classification": {}},
         "arms": [{"arm_id": K3.N0_ARM, "research_symbols": symbols, "companies": companies}],
         "coverage": {},
         "market": {},
