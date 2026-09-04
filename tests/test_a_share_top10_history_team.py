@@ -68,6 +68,37 @@ def test_reserved_twenty_date_p3_agent_path_is_separate_and_exact():
     assert capital["measurement_horizons_trading_days"] == [30, 60, 90, 120]
 
 
+def test_reserved_twenty_date_k3_agent_path_is_top40_to_top10_only():
+    config = Team._load_config(
+        Team.R.ROOT / "config/a_share_top10_history_team_k3_reserved20.json"
+    )
+    dates = [day for batch in config["date_batches"] for day in batch]
+    assert len(dates) == len(set(dates)) == 20
+    assert dates == sorted(dates)
+    assert config["active_scope_arm"] == "K3_COMMON5_SEQUENTIAL_FUNNEL"
+    assert config["specialist_batch_maximum"] == 20
+    assert config["top_n"] == 10
+    assert config["reused_complete_dates"] == {}
+    assert config["agent"] == {
+        "model": "deepseek-v4-flash",
+        "maximum_concurrency": 2,
+        "retries": 0,
+        "fallback": False,
+        "maximum_calls_per_role_company_batch": 1,
+    }
+
+    coverage = Team.Coverage._load_config(
+        Team.R.ROOT / config["coverage_config"]["path"]
+    )
+    assert coverage["active_scope_arm"] == "K3_COMMON5_SEQUENTIAL_FUNNEL"
+    capital_path = Team.PROJECT / coverage["capital_protocol_source"]["path"]
+    capital = Team.R.parse_response(capital_path.read_bytes())
+    assert capital["freeze_dates"] == dates
+    assert capital["initial_capital_cny"] == "100000"
+    assert capital["maximum_positions"] == 10
+    assert capital["selection"] == "first_up_to_ten_in_immutable_team_lead_order"
+
+
 def test_strict78_p3_agent_plan_is_top10_only_and_not_started():
     config = Team._load_config(
         Team.R.ROOT / "config/a_share_top10_history_team_p3_strict78.json"

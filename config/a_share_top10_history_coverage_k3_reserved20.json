@@ -1,0 +1,40 @@
+{
+  "schema": "BerkshireTop10HistoryCoverageConfig.v1",
+  "approved_by": "user",
+  "approved_at": "2026-09-04",
+  "objective": "Audit the preregistered 20-date frozen K3 Top40 scopes for complete no-outcome Berkshire Agent input coverage and execution-calendar readiness before paid dispatch.",
+  "scope_sources": [
+    {
+      "path": "docs/evaluation/2026-09-04-berkshire-k3-agent-reserved20/artifacts/k3-agent-scopes.json.gz",
+      "sha256": "99e29942f0c34f91f666a965d150b743b2bebd7b0ec746945498d5ca3a89274a"
+    }
+  ],
+  "candidate_release": {
+    "path": "docs/evaluation/2026-09-04-berkshire-k3-agent-reserved20/artifacts/k3-agent-scopes.json.gz",
+    "sha256": "99e29942f0c34f91f666a965d150b743b2bebd7b0ec746945498d5ca3a89274a"
+  },
+  "capital_protocol_source": {
+    "path": "third_party/ai-berkshire/config/a_share_top10_k3_agent_reserved20_capital_protocol.json",
+    "sha256": "ffe5b6e88e04acc2211f224624ed421d4c3f9cf3da6096cd59e61f3214e8e7fd"
+  },
+  "expected_date_count": 20,
+  "active_scope_arm": "K3_COMMON5_SEQUENTIAL_FUNNEL",
+  "operational_scope_minimum": 11,
+  "operational_scope_maximum": 64,
+  "specialist_batch_maximum": 20,
+  "specialist_role_count": 5,
+  "financial_calls_per_batch": 2,
+  "team_lead_calls_per_date": 1,
+  "research_list_maximum": 10,
+  "measurement_horizons_trading_days": [30, 60, 90, 120],
+  "maximum_exit_delay_trading_days": 5,
+  "output": "docs/evaluation/2026-09-04-berkshire-k3-agent-reserved20/coverage-audit.json",
+  "safety": {
+    "outcomes_read_for_selection": false,
+    "model_calls": 0,
+    "network_calls": 0,
+    "automatic_truncation": false,
+    "asv3_strategy_runtime": false,
+    "formal_purchase_enabled": false
+  }
+}
