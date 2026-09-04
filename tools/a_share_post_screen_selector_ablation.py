@@ -192,7 +192,9 @@ def _raw_metrics(
         or any(value is None for value in values[-253:])
     ):
         return None
-    clean = [float(cast(float, value)) for value in values]
+    # A company only needs the preregistered 253-session signal window.  It may
+    # have no observation in the older, calendar-padding part of the 321 rows.
+    clean = [float(cast(float, value)) for value in values[-253:]]
     close = clean[-1]
     sma20, sma50 = _mean(clean[-20:]), _mean(clean[-50:])
     sma150, sma200 = _mean(clean[-150:]), _mean(clean[-200:])

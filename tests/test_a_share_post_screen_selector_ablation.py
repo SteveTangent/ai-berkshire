@@ -91,3 +91,20 @@ def test_future_bars_are_rejected():
             stock_bars=bars,
             policy=_json(A.POLICY_PATH),
         )
+
+
+def test_leading_calendar_gaps_are_allowed_when_latest_253_sessions_are_complete():
+    day, symbols, benchmark, bars, industry = _fixture()
+    for symbol in symbols:
+        bars[symbol] = bars[symbol][50:]
+    result = A.build_selector_ablation(
+        freeze_date=day,
+        n0_symbols=symbols,
+        p3_symbols=symbols[:3],
+        c0_symbols=symbols[3:],
+        industry_by_symbol=industry,
+        benchmark_bars=benchmark,
+        stock_bars=bars,
+        policy=_json(A.POLICY_PATH),
+    )
+    assert result["coverage"]["rankable_count"] == len(symbols)
