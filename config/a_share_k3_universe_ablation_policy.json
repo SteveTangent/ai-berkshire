@@ -1,0 +1,32 @@
+{
+  "schema_version": "AshareK3UniverseAblationPolicy.v1",
+  "policy_id": "berkshire_k3_universe_six_arm_v1",
+  "authorized_at": "2026-09-04",
+  "authorization": "Compare the Berkshire-conditioned and full PIT main-board Common5 K1/K3 candidate layers together, freezing every Top10 before outcomes and making no model or Agent calls.",
+  "posture": "DEVELOPMENT_UNIVERSE_ABLATION_NOT_AGENT_NOT_TRADE_NOT_ALPHA_PROOF",
+  "arm_order": [
+    "B_K3_TOP10",
+    "B_K1_TOP10",
+    "U_K3_TOP10",
+    "U_K1_TOP10",
+    "U_CAL_B_K3_TOP10",
+    "U_K3_LIQ_TOP10"
+  ],
+  "primary_top_n": 10,
+  "audit_top_n": 40,
+  "liquidity_sensitivity": {
+    "lookback_sessions": 20,
+    "minimum_positive_amount_observations": 15,
+    "planned_slot_notional_cny": 10000,
+    "maximum_fraction_of_median_daily_amount": 0.0005,
+    "minimum_median_daily_amount_cny": 20000000
+  },
+  "outcomes_allowed": false,
+  "return_based_tuning_allowed": false,
+  "model_allowed": false,
+  "agent_allowed": false,
+  "network_allowed": false,
+  "automatic_retry_allowed": false,
+  "fallback_allowed": false,
+  "formal_purchase_enabled": false
+}
