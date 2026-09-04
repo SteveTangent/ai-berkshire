@@ -52,6 +52,26 @@ def test_baostock_stock_market_date_maps_to_share_availability_date():
     assert rows[0]["div_listdate"] == "20220824"
 
 
+def test_exact_duplicate_provider_dividend_is_collapsed_and_audited():
+    raw = {"dividOperateDate": "2021-06-18", "dividRegistDate": "2021-06-17",
+        "dividCashPsBeforeTax": "0.12", "dividCashPsAfterTax": "0.10",
+        "dividStocksPs": "0", "dividReserveToStockPs": "0",
+        "dividPayDate": "2021-06-18", "dividStockMarketDate": "",
+        "dividPreNoticeDate": "2021-06-10"}
+    snapshot = {"rows": [raw, dict(raw)]}
+    audit = []
+
+    rows = P._dividend_rows([snapshot], "600761.SH", audit)
+
+    assert len(rows) == 1
+    assert audit == [{
+        "ts_code": "600761.SH",
+        "normalized_row_sha256": P.E._canonical_sha256(rows[0]),
+        "provider_occurrences": 2,
+        "retained_rows": 1,
+    }]
+
+
 def test_snapshot_creates_its_private_parent_before_immutable_write(tmp_path):
     path = tmp_path / "nested" / "raw.json"
     P._snapshot(path, {"query": {"symbol": "600000.SH"}, "rows": []})

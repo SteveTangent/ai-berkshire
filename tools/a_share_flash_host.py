@@ -355,7 +355,7 @@ def _resolve_validated_transport_phase(directory, run_dir, role, call_dir):
                 or record["role"] != role
                 or record["call_id"] != Path(call_dir).name):
             continue
-        R.require(record["error"] in ("URLError", "IncompleteRead"),
+        R.require(record["error"] in ("URLError", "IncompleteRead", "SSLError"),
                   "TRANSPORT_PHASE_PAUSE_TYPE")
         matched += 1
         R._write_new(path.with_suffix(".resolved"), {
@@ -366,6 +366,60 @@ def _resolve_validated_transport_phase(directory, run_dir, role, call_dir):
             "planned_final_phase_remaining": True,
         })
     R.require(matched == 1, "TRANSPORT_PHASE_PAUSE_NOT_FOUND")
+
+
+def _resolve_validated_scenario_validator_phase(directory, run_dir, role, call_dir, auth):
+    """Release a saved assumption phase after a validator-only correction.
+
+    The raw Agent response is never rewritten. Only an unambiguous reference
+    transcription may become a warning under the current frozen validator;
+    every substantive scenario error remains blocking.
+    """
+    fix = auth.get("structured_validator_fix")
+    R.require(
+        isinstance(fix, dict)
+        and fix.get("new_provider_allowance") == 0
+        and fix.get("prompt_schema_or_economic_change") is False
+        and fix.get("current_validator_sha256") == R.file_hash(Structured.__file__),
+        "SCENARIO_VALIDATOR_FIX_AUTH_REQUIRED",
+    )
+    plan_path = Path(run_dir) / "financial-analyst.scenarios.raw"
+    audits = sorted(_financial_directory(run_dir, R.request(run_dir, role)).glob(
+        "scenarios.audit.*.json"
+    ))
+    R.require(plan_path.is_file() and bool(audits),
+              "SCENARIO_VALIDATOR_REPLAY_MISSING")
+    audit = R.parse_response(audits[-1].read_bytes())
+    R.require(
+        audit.get("raw_hash") == R.file_hash(plan_path)
+        and audit.get("validator_hash") == R.file_hash(Structured.__file__)
+        and not any(row.get("severity") == "ERROR" for row in audit.get("issues", []))
+        and any(
+            row.get("code") == "UNAMBIGUOUS_TOOL_HASH_TRANSCRIPTION_NORMALIZED"
+            for row in audit.get("issues", [])
+        ),
+        "SCENARIO_VALIDATOR_REPLAY_NOT_CLEAN",
+    )
+    matched = 0
+    for path, record in _pending_pauses(directory):
+        if (
+            record["run_dir"] != str(Path(run_dir).resolve())
+            or record["role"] != role
+            or record["call_id"] != Path(call_dir).name
+        ):
+            continue
+        R.require(record["error"] == "SCENARIO_PLAN_INVALID",
+                  "SCENARIO_VALIDATOR_PAUSE_TYPE")
+        matched += 1
+        R._write_new(path.with_suffix(".resolved"), {
+            "resolution": "VALIDATOR_ONLY_SCENARIO_PLAN_REVALIDATED",
+            "new_provider_requests": 0,
+            "validator_sha256": R.file_hash(Structured.__file__),
+            "scenario_audit_sha256": R.file_hash(audits[-1]),
+            "scenario_raw_sha256": R.file_hash(plan_path),
+            "planned_final_phase_remaining": True,
+        })
+    R.require(matched == 1, "SCENARIO_VALIDATOR_PAUSE_NOT_FOUND")
 
 
 def reuse_native_role(source_run, target_run, role, *, auth=None):
@@ -578,7 +632,8 @@ def calculate_saved_scenarios(run_dir, req, spec, preliminary, *, plan_path=None
     R._write_new(directory / ("scenarios.audit."+str(time.time_ns())+".json"),
                  {"raw_hash":R.file_hash(path), "issues":issues, "new_provider_calls":0,
                   "validator_hash":R.file_hash(Structured.__file__)})
-    R.require(not issues, "SCENARIO_PLAN_INVALID")
+    R.require(not any(row.get("severity") == "ERROR" for row in issues),
+              "SCENARIO_PLAN_INVALID")
     results = []
     for args in arguments:
         result = financial_check(spec, args)
@@ -601,7 +656,8 @@ def fixed_financial_results(run_dir, req, spec):
         R.verify_provider_response(run_dir, req["role"], req, raw)
         preliminary = [r["result"] for r in records if r["arguments"]["operation"] in Structured.OPERATIONS[:2]]
         args, issues = Structured.scenario_arguments(R.parse_response(raw), req, _financial_inputs(spec), preliminary)
-        R.require(not issues, "SAVED_SCENARIO_PLAN_INVALID")
+        R.require(not any(row.get("severity") == "ERROR" for row in issues),
+                  "SAVED_SCENARIO_PLAN_INVALID")
         arguments_by_company = {a["company_id"]:a for a in args}
     seen = set()
     for receipt in records:
@@ -1174,9 +1230,14 @@ def run_role(run_dir, role, auth, reservation_dir, token, *, opener=None, correc
                         "outcomes_read":False,
                     })
                 if local_recovery_only and scenario_recovery is None:
-                    _resolve_validated_transport_phase(
-                        reservation_dir, run_dir, role, call_dir
-                    )
+                    if auth.get("structured_validator_fix"):
+                        _resolve_validated_scenario_validator_phase(
+                            reservation_dir, run_dir, role, call_dir, auth
+                        )
+                    else:
+                        _resolve_validated_transport_phase(
+                            reservation_dir, run_dir, role, call_dir
+                        )
                     local_recovery_only = False
                 # Fresh phase instructions, same frozen research scope. Do not
                 # leave "not a final report" in the system prompt for phase 2.

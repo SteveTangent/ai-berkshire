@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Recover exact saved requests after a confirmed transport failure.
 
-This is not a general retry loop. It accepts only a preserved URLError or
-IncompleteRead attempt with no complete response bytes, sends the identical
-saved JSON once, and keeps both the original failure and recovery receipt.
+This is not a general retry loop. It accepts only a preserved transport-layer
+failure with no complete response bytes, sends the identical saved JSON once,
+and keeps both the original failure and recovery receipt.
 """
 from __future__ import annotations
 
@@ -22,6 +22,10 @@ SCHEMA = "BerkshireExactTransportRecovery.v1"
 RECOVERABLE_ERRORS = {
     "URLError": "sandbox/network connection failed before a complete provider response was saved",
     "IncompleteRead": "provider HTTP connection ended before the declared response body was complete",
+    "SSLError": (
+        "TLS transport failed before a complete provider response was saved; "
+        "provider-side processing or billing cannot be ruled out"
+    ),
 }
 
 

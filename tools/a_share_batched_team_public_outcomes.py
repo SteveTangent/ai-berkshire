@@ -226,7 +226,11 @@ def _history_rows(snapshot: dict[str, Any], symbol: str) -> tuple[list[dict[str,
     return daily, limits, suspensions
 
 
-def _dividend_rows(snapshots: list[dict[str, Any]], symbol: str) -> list[dict[str, Any]]:
+def _dividend_rows(
+    snapshots: list[dict[str, Any]],
+    symbol: str,
+    duplicate_audit: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
     rows = []
     for snapshot in snapshots:
         for raw in snapshot["rows"]:
@@ -247,9 +251,23 @@ def _dividend_rows(snapshots: list[dict[str, Any]], symbol: str) -> list[dict[st
                 "pay_date": pay, "div_listdate": list_day, "imp_ann_date": ex_date,
                 "base_date": None, "base_share": None,
             })
-    identities = [E._canonical_sha256(row) for row in rows]
-    R.require(len(identities) == len(set(identities)), "DUPLICATE_PUBLIC_DIVIDEND")
-    return rows
+    unique: dict[str, dict[str, Any]] = {}
+    counts: dict[str, int] = {}
+    for row in rows:
+        identity = E._canonical_sha256(row)
+        if identity in unique:
+            R.require(unique[identity] == row, "CONFLICTING_PUBLIC_DIVIDEND_IDENTITY")
+        else:
+            unique[identity] = row
+        counts[identity] = counts.get(identity, 0) + 1
+    if duplicate_audit is not None:
+        duplicate_audit.extend({
+            "ts_code": symbol,
+            "normalized_row_sha256": identity,
+            "provider_occurrences": count,
+            "retained_rows": 1,
+        } for identity, count in counts.items() if count > 1)
+    return list(unique.values())
 
 
 def _raw_dividend_sources(run: Path, manifest: dict[str, Any]) -> dict[tuple[str, str], list[dict[str, Any]]]:
@@ -783,11 +801,14 @@ def assemble(run: Path, capital: dict[str, Any]) -> dict[str, Any]:
                     "raw_row_sha256": R.digest(raw),
                 })
     securities = {}
+    exact_duplicate_dividend_rows: list[dict[str, Any]] = []
     for symbol, source in by_symbol.items():
         R.require(source["history"] is not None, "PUBLIC_HISTORY_MISSING")
         query = source["history"]["query"]
         daily, limits, suspensions = _history_rows(source["history"], symbol)
-        dividends = _dividend_rows(source["dividends"], symbol)
+        dividends = _dividend_rows(
+            source["dividends"], symbol, exact_duplicate_dividend_rows
+        )
         coverage = {api: {"complete_query": True, "start_date": query["start_date"], "end_date": query["end_date"]}
                     for api in ("daily", "stk_limit", "suspend_d")}
         coverage["dividend"] = {"complete_query": True, "all_provider_rows_retained": True,
@@ -807,6 +828,7 @@ def assemble(run: Path, capital: dict[str, Any]) -> dict[str, Any]:
             "raw_provider_snapshots": snapshots, "neutral_calendar_and_benchmark_file_sha256": neutral_sha,
             "audited_corporate_action_attachment": corporate_action_audit,
             "audited_outcome_source_supplements": outcome_supplement_audit,
+            "exact_duplicate_dividend_rows_collapsed": exact_duplicate_dividend_rows,
             "normalizations": ["BaoStock adjustflag=3 is raw_unadjusted", "volume shares divided by 100 for Tushare-lot engine input"],
             "derived_fields": ["mainboard up_limit", "mainboard down_limit", "full-day suspension from tradestatus=0"],
         },

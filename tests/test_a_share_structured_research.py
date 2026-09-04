@@ -473,6 +473,35 @@ def test_unique_one_character_tool_hash_transcription_is_audited(real_contract):
     assert not any(row["code"] == "FACT_NOT_IN_ROLE_VIEW" for row in inspection["issues"])
 
 
+def test_scenario_plan_uses_same_unique_tool_hash_transcription_rule(real_contract):
+    spec, _, root = real_contract
+    run = root / "v3-scenario-tool-reference-typo"
+    R.prepare(spec, run)
+    req = R.request(run, "financial-analyst")
+    results = H.prepare_fixed_financial(run, req, spec)
+    cid = req["comparison_scope"][0]
+    result = next(row for row in results
+                  if row["company_id"] == cid and row["operation"] == "market_and_valuation")
+    canonical = O.tool_card(result)["id"]
+    replacement = "0" if canonical[-1] != "0" else "1"
+    supplied = canonical[:-1] + replacement
+    body = plan(req, H._financial_inputs(spec))
+    row = next(company for company in body["companies"] if company["company_id"] == cid)
+    row["evidence_ids"] = [supplied]
+
+    arguments, issues = S.scenario_arguments(
+        body, req, H._financial_inputs(spec), results
+    )
+
+    warnings = [issue for issue in issues
+                if issue["code"] == "UNAMBIGUOUS_TOOL_HASH_TRANSCRIPTION_NORMALIZED"]
+    assert len(arguments) == len(req["comparison_scope"])
+    assert len(warnings) == 1
+    assert warnings[0]["supplied_id"] == supplied
+    assert warnings[0]["canonical_id"] == canonical
+    assert not any(issue["severity"] == "ERROR" for issue in issues)
+
+
 def test_unique_one_character_text_fact_id_transcription_is_audited():
     req = evidence_request()
     body = example(req)

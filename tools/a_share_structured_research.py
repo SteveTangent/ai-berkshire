@@ -345,6 +345,8 @@ def reference_cards(value, req, tool_results=()):
     canonical_cards = dict(cards)
     references = []
     for index, company in enumerate(value.get("companies", [])):
+        for offset, fid in enumerate(company.get("evidence_ids", [])):
+            references.append((fid, f"companies.{index}.evidence_ids.{offset}"))
         for offset, fid in enumerate(company.get("facts", [])):
             references.append((fid, f"companies.{index}.facts.{offset}"))
         for offset, comparison in enumerate(company.get("comparisons", [])):
@@ -595,7 +597,9 @@ def scenario_arguments(value, req, inputs, tool_results):
     ids = [c["company_id"] for c in value["companies"]]
     if len(ids) != len(set(ids)) or set(ids) != set(req["comparison_scope"]):
         errors.append(issue("SCENARIO_COMPANY_COVERAGE", "companies"))
-    cards, arguments = ledger(req, tool_results), []
+    cards, reference_changes = reference_cards(value, req, tool_results)
+    errors += reference_changes
+    arguments = []
     for i, company in enumerate(value["companies"]):
         cid, at = company["company_id"], f"companies.{i}"
         if cid not in inputs:
