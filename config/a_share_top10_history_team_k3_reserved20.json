@@ -17,7 +17,7 @@
     "sha256": "f9bd35e53c824ce398560eaf34d4ac04d42a3fada120e53ab022b5123a5d82d4"
   },
   "preflight_output": "docs/evaluation/2026-09-04-berkshire-k3-agent-reserved20/preflight.json",
-  "run_root_prefix": "local/berkshire-top10-k3-agent-reserved20/batch-",
+  "run_root_prefix": "local/berkshire-top10-k3-agent-reserved20-v2/batch-",
   "active_scope_arm": "K3_COMMON5_SEQUENTIAL_FUNNEL",
   "operational_scope_minimum": 11,
   "operational_scope_maximum": 64,

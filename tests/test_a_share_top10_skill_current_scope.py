@@ -4,14 +4,14 @@ from pathlib import Path
 SKILL = Path(__file__).resolve().parents[1] / "skills/a-share-top10.md"
 
 
-def test_current_skill_uses_only_unchanged_p3_scope_before_agents():
+def test_current_skill_uses_only_frozen_k3_top40_scope_before_agents():
     text = SKILL.read_text(encoding="utf-8")
-    assert "BerkshireP3AgentResearchScope.v1" in text
-    assert "全部P3代表进入付费分批研究" in text
-    assert "不经过V2、不与S/M代表合并" in text
-    assert "下行捕获率不高于0.80" in text
-    assert "未硬性要求252个真实成交观测" in text
-    assert "形成“强配/观察”门禁" in text
+    assert "BerkshireK3AgentResearchScope.v1" in text
+    assert "K3固定Top40成员逐股一致" in text
+    assert "五个不可互相补偿的通道逐级排序" in text
+    assert "Top40尾部可以未通过全部五阶段" in text
+    assert "P3、K1" in text
+    assert "自动买入门禁或最终排序" in text
 
 
 def test_retired_sector_gate_language_is_not_in_current_skill():
@@ -23,3 +23,4 @@ def test_retired_sector_gate_language_is_not_in_current_skill():
     assert "全部唯一S/M/D代表进入付费分批研究" not in text
     assert "其他S/M标签" not in text
     assert "历史S/M/D全集" not in text
+    assert "BerkshireP3AgentResearchScope.v1" not in text
