@@ -1,0 +1,110 @@
+{
+  "schema": "BerkshireTenSessionCompanyActionSupplements.v1",
+  "status": "SOURCE_BOUND_SETTLEMENT_ONLY",
+  "expected_input_payload_sha256": "f5fdb7ecaeacd19c730a64b918bb001fe97dd6d6250678a67e12b0a965addf3a",
+  "source_files": [
+    {
+      "path": "local/ten-session-portfolio-20260905/outcome-source-evidence/601518-20230629.pdf",
+      "file_sha256": "141d3177206152d31fd78367326df430f9ac26a5fee9e2be87fd1786938d1368",
+      "source_url": "https://static.cninfo.com.cn/finalpage/2023-06-21/1217106440.PDF"
+    },
+    {
+      "path": "local/ten-session-portfolio-20260905/outcome-source-evidence/603579-20240605.pdf",
+      "file_sha256": "060996804864b67fd5ecbfdc692e5bfc6d5688d8f3de154d26696d172ce744f2",
+      "source_url": "https://static.cninfo.com.cn/finalpage/2024-05-29/1220186835.PDF"
+    },
+    {
+      "path": "local/ten-session-portfolio-20260905/outcome-source-evidence/603579-2024-annual.pdf",
+      "file_sha256": "be91e35d0a5f5ef54a9e3b7c75a6b0c62bc4ce5f4c535a8a7c5a53890fad0094",
+      "source_url": "https://static.cninfo.com.cn/finalpage/2025-04-24/1223241800.PDF"
+    },
+    {
+      "path": "local/berkshire-top10-p3-agent-reserved20/p3-agent-increment-top10-v1/outcome-source-evidence/china-tax-2012-85-dividend-holding-period.html",
+      "file_sha256": "c44a7cea14de9e676875cb84fc782ba46c0236f89c4a53995522461d43ecd529",
+      "source_url": "https://tianjin.chinatax.gov.cn/11200000000/0300/030004/03000418/20260122140336284.shtml"
+    },
+    {
+      "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/china-tax-1997-198-capital-reserve.html",
+      "file_sha256": "817268b968f07adfcbc2393a25da1b892bf48ffd61124ef227721dc3961079d1",
+      "source_url": "https://fgk.chinatax.gov.cn/zcfgk/c100012/c5193235/content.html"
+    },
+    {
+      "path": "local/berkshire-top10-p3-agent-reserved20/return-validation/outcome-source-evidence/china-tax-1998-289-share-premium.html",
+      "file_sha256": "ee469900d8f3fe7cb561176288aadb5e572ad15feaf7dff987d1c91a91ca8647",
+      "source_url": "https://fgk.chinatax.gov.cn/zcfgk/c100012/c5193247/content.html"
+    }
+  ],
+  "records": [
+    {
+      "ts_code": "601518.SH",
+      "ex_date": "20230629",
+      "raw_row_sha256": "0110fd699920d0d69c064e9c5fe32a5a5061fc98b0e2b530fa3b01b9e087c294",
+      "evidence": {
+        "ts_code": "601518.SH",
+        "ex_date": "20230629",
+        "raw_row_sha256": "0110fd699920d0d69c064e9c5fe32a5a5061fc98b0e2b530fa3b01b9e087c294",
+        "source_sha256": "141d3177206152d31fd78367326df430f9ac26a5fee9e2be87fd1786938d1368",
+        "cash_div_tax": "0",
+        "stk_div": "0.400000",
+        "stk_bo_rate": "0.000000",
+        "stk_co_rate": "0.400000",
+        "share_premium_capital_reserve_non_taxable": true,
+        "new_share_holding_period_basis": "each_acquired_share_lot_from_acquisition_date_to_day_before_transfer",
+        "new_share_acquisition_date": "20230629",
+        "holding_period_policy_source_sha256": "c44a7cea14de9e676875cb84fc782ba46c0236f89c4a53995522461d43ecd529"
+      },
+      "source_reading": {
+        "distribution_source": "capital_reserve_share_premium",
+        "announcement_pages": [
+          1,
+          2
+        ],
+        "capital_reserve_tax_basis": "Implementation announcement page 2 explicitly says share premium and no withholding; dates and ratio confirmed on pages 1 and 2.",
+        "differential_distribution": false
+      }
+    },
+    {
+      "ts_code": "603579.SH",
+      "ex_date": "20240605",
+      "raw_row_sha256": "51823a95e81801aef26aa21b6e1e5651c1934a4b52ed73aee3e8c285ee2741ff",
+      "evidence": {
+        "ts_code": "603579.SH",
+        "ex_date": "20240605",
+        "raw_row_sha256": "51823a95e81801aef26aa21b6e1e5651c1934a4b52ed73aee3e8c285ee2741ff",
+        "source_sha256": "060996804864b67fd5ecbfdc692e5bfc6d5688d8f3de154d26696d172ce744f2",
+        "cash_div_tax": "1",
+        "stk_div": "0.300000",
+        "stk_bo_rate": "0.000000",
+        "stk_co_rate": "0.300000",
+        "share_premium_capital_reserve_non_taxable": true,
+        "new_share_holding_period_basis": "each_acquired_share_lot_from_acquisition_date_to_day_before_transfer",
+        "new_share_acquisition_date": "20240605",
+        "holding_period_policy_source_sha256": "c44a7cea14de9e676875cb84fc782ba46c0236f89c4a53995522461d43ecd529",
+        "reference_cash_div_tax": "0.9691",
+        "reference_stk_div": "0.2907"
+      },
+      "source_reading": {
+        "distribution_source": "capital_reserve_share_premium",
+        "announcement_pages": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "capital_reserve_source_file_sha256": "be91e35d0a5f5ef54a9e3b7c75a6b0c62bc4ce5f4c535a8a7c5a53890fad0094",
+        "capital_reserve_source_pages": [
+          209,
+          210
+        ],
+        "capital_reserve_tax_basis": "2024 annual report confirms 40,402,745 shares issued from share premium; use unchanged 1997/1998 share-premium tax rule. Annual report is settlement evidence only, not historical research input.",
+        "differential_distribution": true,
+        "reference_basis": "Implementation announcement page 2: diluted cash 0.9691 and stock ratio 0.2907; actual holder receives cash 1 and 0.3 shares."
+      }
+    }
+  ],
+  "raw_prices_changed": false,
+  "raw_dividend_rows_changed": false,
+  "candidate_membership_changed": false,
+  "asv3_runtime_used": false,
+  "return_based_policy_tuning": false
+}

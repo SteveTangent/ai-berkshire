@@ -1,0 +1,110 @@
+{
+  "schema": "BerkshireTenSessionPortfolioPolicy.v1",
+  "policy_id": "berkshire_rule_based_portfolio_10sessions_v1_20260905",
+  "approved_by": "user",
+  "authorization": "2026-09-05: implement the proposed deterministic stock selection, entry/exit and position-management comparisons, expand historical dates as needed, evaluate every ten trading sessions, and deliver actual historical-data backtests and a final architecture recommendation. No real orders.",
+  "architecture_id": "BERKSHIRE_RULE_BASED_TRADE_ASSISTANT",
+  "identity": {
+    "upstream_url": "https://github.com/xbtlin/ai-berkshire",
+    "upstream_commit": "58d09b1c825f3531ae3eace7d1216560511520b2",
+    "fork_url": "https://github.com/SteveTangent/ai-berkshire",
+    "base_fork_commit": "8ae32dfab0eda6ee29a75a5903984260f1f0e274",
+    "description": "Approved fork extension. Native quality eligibility retained; deterministic decisions are explicitly not full five-role Berkshire Agent research."
+  },
+  "frequency": {
+    "selection_and_position_review_sessions": 10,
+    "mark_to_market": "each exchange session close",
+    "risk_exit_review": "each session close; execute no earlier than next session open",
+    "reporting": "daily NAV, non-overlapping ten-session returns, calendar-year returns and full-period account returns",
+    "legacy_30_60_90_120_cohorts": "historical references only; never compounded into account NAV"
+  },
+  "scope": {
+    "market": "historical SH/SZ main-board",
+    "quality": "unchanged native Berkshire quality screen using source-bound PIT inputs",
+    "candidate_rankings": ["B_K3_TOP10", "B_K1_TOP10"],
+    "selector_parameters": "unchanged registered Common5 K1/K3",
+    "candidate_count": 10,
+    "maximum_positions": 10,
+    "missing_candidate_input": "fail closed and repair source first; never substitute another strategy or silently backfill membership",
+    "research_model_required": false
+  },
+  "capital": {
+    "initial_cny": "100000",
+    "long_only": true,
+    "leverage": false,
+    "lot_size": 100,
+    "full_target_weight": "0.10",
+    "half_target_weight": "0.05",
+    "cash_interest": "0",
+    "position_budget": "pre-trade account equity; fees included; available cash checked after actual sells",
+    "candidate_fill": "only frozen first ten; no rank-eleven replacement when a candidate cannot be bought",
+    "retained_positions": "carry holdings; transact only required deltas, not synthetic sell-and-rebuy of identical shares",
+    "unfilled_sells": "retain economic exposure and pending exit; never assume stop-price execution",
+    "unfilled_buys": "leave cash; do not retroactively fill from later daily prices"
+  },
+  "entry_component": {
+    "id": "BASE_TO_CLOSE_CONFIRMATION_V1",
+    "description": "One public-method-inspired, causal daily-bar hypothesis, not a reproduction of a champion's private system.",
+    "conditions": [
+      "signal close exceeds the highest close of the preceding twenty sessions",
+      "standard deviation of close returns in the preceding twenty sessions is below that in the preceding sixty sessions, excluding signal day",
+      "signal-day traded amount is at least the median of the preceding twenty sessions"
+    ],
+    "application": "new positions only at ten-session review; existing positions do not need a new breakout each review"
+  },
+  "exit_component": {
+    "id": "TWO_CLOSES_BELOW_EMA20_V1",
+    "conditions": "two consecutive available daily closes below their causal EMA20",
+    "execution": "next feasible session open, with daily explicit retry record while unavailable",
+    "entry_during_active_exit_condition": "not permitted",
+    "ranking_exit": "at a scheduled review, exit holdings no longer in the frozen target ten"
+  },
+  "position_components": {
+    "pyramid": "start at 5%; at a ten-session review increase target to 10% only if still selected, close above EMA20 and economic price gain since entry is at least 5%; do not average down",
+    "reduce": "at a ten-session review, lower a full target to 5% after two closes below EMA10; the full EMA20 exit takes priority",
+    "priority": ["universe or ranking exit", "EMA20 exit", "EMA10 reduction", "pyramid", "ordinary target adjustment"],
+    "parameter_status": "fixed development hypotheses before this account outcome run; not validated personal risk recommendations"
+  },
+  "arms": [
+    {"id": "A_K3_BASE", "selector": "K3", "entry_filter": false, "trend_exit": false, "sizing": "FULL", "reduce": false},
+    {"id": "B_K1_BASE", "selector": "K1", "entry_filter": false, "trend_exit": false, "sizing": "FULL", "reduce": false},
+    {"id": "C_K3_ENTRY", "selector": "K3", "entry_filter": true, "trend_exit": false, "sizing": "FULL", "reduce": false},
+    {"id": "D_K3_EXIT", "selector": "K3", "entry_filter": false, "trend_exit": true, "sizing": "FULL", "reduce": false},
+    {"id": "E_K3_ENTRY_EXIT", "selector": "K3", "entry_filter": true, "trend_exit": true, "sizing": "FULL", "reduce": false},
+    {"id": "F_K3_HALF", "selector": "K3", "entry_filter": false, "trend_exit": true, "sizing": "HALF", "reduce": false},
+    {"id": "G_K3_PYRAMID", "selector": "K3", "entry_filter": false, "trend_exit": true, "sizing": "PYRAMID", "reduce": false},
+    {"id": "H_K3_PYRAMID_REDUCE", "selector": "K3", "entry_filter": false, "trend_exit": true, "sizing": "PYRAMID", "reduce": true}
+  ],
+  "costs": {
+    "commission_rate": "0.00025",
+    "minimum_commission_cny": "5.00",
+    "slippage_bps_per_side": "5",
+    "transfer_fee_before_20220429": "0.00002",
+    "transfer_fee_from_20220429": "0.00001",
+    "sell_stamp_duty_before_20230828": "0.001",
+    "sell_stamp_duty_from_20230828": "0.0005",
+    "fee_rounding": "per actual order, half up to cents",
+    "sensitivity": "repeat unchanged policies with ten basis points slippage per side; do not select new parameters from it"
+  },
+  "accounting": {
+    "prices": "unadjusted raw execution and valuation prices",
+    "actions": "explicit issuer cash/share entitlements and listing/payment dates; corporate actions are settlement information, never future research input",
+    "dividend_tax": "holding-period and FIFO lot accounting; missing material share/tax facts block the affected simulation",
+    "suspension": "no fills; carry last valid valuation with visible stale-price flag",
+    "terminal_events": "explicit terminal recovery or unresolved valuation; never erase a delisted holding",
+    "final_positions": "report both daily marked NAV and a separately costed feasible liquidation, without assuming forced fills",
+    "signal_price_scale": "scale-invariant historical price structure; no future-adjusted absolute level used as execution price"
+  },
+  "evaluation": {
+    "primary": "cost-adjusted continuous account returns and drawdown together, compared on identical dates and capital",
+    "metrics": ["net_total_return", "annualized_return", "maximum_drawdown", "drawdown_recovery", "calendar_year_returns", "average_exposure", "turnover", "trading_costs", "ten_session_returns", "failed_fills"],
+    "contrasts": [["B_K1_BASE", "A_K3_BASE"], ["C_K3_ENTRY", "A_K3_BASE"], ["D_K3_EXIT", "A_K3_BASE"], ["E_K3_ENTRY_EXIT", "D_K3_EXIT"], ["G_K3_PYRAMID", "F_K3_HALF"], ["G_K3_PYRAMID", "D_K3_EXIT"], ["H_K3_PYRAMID_REDUCE", "G_K3_PYRAMID"]],
+    "sample_policy": "previously observed dates remain development. Freeze candidate and executable-policy hashes before new returns. Additional formerly reserved dates may be used once after engineering acceptance for the newly authorized full ten-session account grid, and their opening must be recorded. They are not a time-independent unseen-market test.",
+    "historical_split": "report 2020-2023 and 2024 onward separately as descriptive time segments; prior research has observed both, so neither is falsely labelled unseen",
+    "promotion": "no automatic winner based on highest return, no claim of stable Alpha from this development comparison, and no real-order enablement",
+    "no_parameter_search": true
+  },
+  "model_calls_allowed": false,
+  "asv3_runtime_allowed": false,
+  "formal_purchase_enabled": false
+}

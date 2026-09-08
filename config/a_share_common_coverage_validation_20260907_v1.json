@@ -1,0 +1,804 @@
+{
+  "schema": "BerkshireCoverageValidationScope.v1",
+  "registered_at": "2026-09-07T13:48:14.393789+00:00",
+  "authorization": "User 2026-09-07: 按照你的下一轮开始实施; assess migration, annualization and entry readiness.",
+  "identity": {
+    "upstream_repository": "https://github.com/xbtlin/ai-berkshire.git",
+    "upstream_commit": "58d09b1c825f3531ae3eace7d1216560511520b2",
+    "fork_repository": "https://github.com/SteveTangent/ai-berkshire.git",
+    "fork_commit": "8ae32dfab0eda6ee29a75a5903984260f1f0e274",
+    "workflow_path": "skills/quality-screen.md",
+    "workflow_sha256": "94d6c9fc5b1741a3f4d1738add3261a5cb6295880730f8a87ba0abbf64eb56fc",
+    "adapter_path": "tools/a_share_pit_quality_screen.py",
+    "adapter_sha256": "1e4327685d564f9fdd53dcef6dd718597bd67cb82e511ad1f0858c747c0eb0ad"
+  },
+  "protected": {
+    "docs/prds/2026-08-31-berkshire-agent-top10-product-architecture.md": "b36b8d180098166d28a03e188ebab8641212e878621695323b9ddd5af2fd85e3",
+    "third_party/ai-berkshire/config/a_share_trade_assistant_recommended_policy.json": "e9b401509f05979ae9e8bbadf54563f4ebd22ed4e1a2d8b8c21a220fa10cea51"
+  },
+  "start": "20200817",
+  "end": "20260317",
+  "liquidation_day": "20260318",
+  "main_candidate": "P5_D20_R20",
+  "arms": [
+    {
+      "id": "P3_D10_R15",
+      "selection": "P3",
+      "review_sessions": 10,
+      "retain_rank": 15,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P3_D10_R20",
+      "selection": "P3",
+      "review_sessions": 10,
+      "retain_rank": 20,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P3_D10_R30",
+      "selection": "P3",
+      "review_sessions": 10,
+      "retain_rank": 30,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P3_D20_R15",
+      "selection": "P3",
+      "review_sessions": 20,
+      "retain_rank": 15,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P3_D20_R20",
+      "selection": "P3",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P3_D20_R30",
+      "selection": "P3",
+      "review_sessions": 20,
+      "retain_rank": 30,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P3_D30_R15",
+      "selection": "P3",
+      "review_sessions": 30,
+      "retain_rank": 15,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P3_D30_R20",
+      "selection": "P3",
+      "review_sessions": 30,
+      "retain_rank": 20,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P3_D30_R30",
+      "selection": "P3",
+      "review_sessions": 30,
+      "retain_rank": 30,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P5_D10_R15",
+      "selection": "P5",
+      "review_sessions": 10,
+      "retain_rank": 15,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P5_D10_R20",
+      "selection": "P5",
+      "review_sessions": 10,
+      "retain_rank": 20,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P5_D10_R30",
+      "selection": "P5",
+      "review_sessions": 10,
+      "retain_rank": 30,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P5_D20_R15",
+      "selection": "P5",
+      "review_sessions": 20,
+      "retain_rank": 15,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P5_D20_R20",
+      "selection": "P5",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P5_D20_R30",
+      "selection": "P5",
+      "review_sessions": 20,
+      "retain_rank": 30,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P5_D30_R15",
+      "selection": "P5",
+      "review_sessions": 30,
+      "retain_rank": 15,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P5_D30_R20",
+      "selection": "P5",
+      "review_sessions": 30,
+      "retain_rank": 20,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P5_D30_R30",
+      "selection": "P5",
+      "review_sessions": 30,
+      "retain_rank": 30,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P7_D10_R15",
+      "selection": "P7",
+      "review_sessions": 10,
+      "retain_rank": 15,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P7_D10_R20",
+      "selection": "P7",
+      "review_sessions": 10,
+      "retain_rank": 20,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P7_D10_R30",
+      "selection": "P7",
+      "review_sessions": 10,
+      "retain_rank": 30,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P7_D20_R15",
+      "selection": "P7",
+      "review_sessions": 20,
+      "retain_rank": 15,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P7_D20_R20",
+      "selection": "P7",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P7_D20_R30",
+      "selection": "P7",
+      "review_sessions": 20,
+      "retain_rank": 30,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P7_D30_R15",
+      "selection": "P7",
+      "review_sessions": 30,
+      "retain_rank": 15,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P7_D30_R20",
+      "selection": "P7",
+      "review_sessions": 30,
+      "retain_rank": 20,
+      "family": "neighborhood"
+    },
+    {
+      "id": "P7_D30_R30",
+      "selection": "P7",
+      "review_sessions": 30,
+      "retain_rank": 30,
+      "family": "neighborhood"
+    },
+    {
+      "id": "FULL_K1",
+      "selection": "FULL_K1",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "decomposition"
+    },
+    {
+      "id": "TECH_ONLY",
+      "selection": "TECH_ONLY",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "decomposition"
+    },
+    {
+      "id": "PEER_ONLY",
+      "selection": "PEER_ONLY",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "decomposition"
+    },
+    {
+      "id": "Q1_STRICT",
+      "selection": "Q1_STRICT",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "decomposition"
+    },
+    {
+      "id": "Q2_RANK_STRICT",
+      "selection": "Q2_RANK_STRICT",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "decomposition"
+    },
+    {
+      "id": "Q2_QUAL_STRICT",
+      "selection": "Q2_QUAL_STRICT",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "decomposition"
+    },
+    {
+      "id": "Q3_QUAL_STRICT",
+      "selection": "Q3_QUAL_STRICT",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "decomposition"
+    },
+    {
+      "id": "RANDOM_SIZE_00",
+      "selection": "RANDOM_SIZE_00",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_01",
+      "selection": "RANDOM_SIZE_01",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_02",
+      "selection": "RANDOM_SIZE_02",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_03",
+      "selection": "RANDOM_SIZE_03",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_04",
+      "selection": "RANDOM_SIZE_04",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_05",
+      "selection": "RANDOM_SIZE_05",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_06",
+      "selection": "RANDOM_SIZE_06",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_07",
+      "selection": "RANDOM_SIZE_07",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_08",
+      "selection": "RANDOM_SIZE_08",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_09",
+      "selection": "RANDOM_SIZE_09",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_10",
+      "selection": "RANDOM_SIZE_10",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_11",
+      "selection": "RANDOM_SIZE_11",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_12",
+      "selection": "RANDOM_SIZE_12",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_13",
+      "selection": "RANDOM_SIZE_13",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_14",
+      "selection": "RANDOM_SIZE_14",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_15",
+      "selection": "RANDOM_SIZE_15",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_16",
+      "selection": "RANDOM_SIZE_16",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_17",
+      "selection": "RANDOM_SIZE_17",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_18",
+      "selection": "RANDOM_SIZE_18",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_19",
+      "selection": "RANDOM_SIZE_19",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_20",
+      "selection": "RANDOM_SIZE_20",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_21",
+      "selection": "RANDOM_SIZE_21",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_22",
+      "selection": "RANDOM_SIZE_22",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_23",
+      "selection": "RANDOM_SIZE_23",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_24",
+      "selection": "RANDOM_SIZE_24",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_25",
+      "selection": "RANDOM_SIZE_25",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_26",
+      "selection": "RANDOM_SIZE_26",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_27",
+      "selection": "RANDOM_SIZE_27",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_28",
+      "selection": "RANDOM_SIZE_28",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_29",
+      "selection": "RANDOM_SIZE_29",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_30",
+      "selection": "RANDOM_SIZE_30",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_SIZE_31",
+      "selection": "RANDOM_SIZE_31",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_SIZE"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_00",
+      "selection": "RANDOM_INDUSTRY_00",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_01",
+      "selection": "RANDOM_INDUSTRY_01",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_02",
+      "selection": "RANDOM_INDUSTRY_02",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_03",
+      "selection": "RANDOM_INDUSTRY_03",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_04",
+      "selection": "RANDOM_INDUSTRY_04",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_05",
+      "selection": "RANDOM_INDUSTRY_05",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_06",
+      "selection": "RANDOM_INDUSTRY_06",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_07",
+      "selection": "RANDOM_INDUSTRY_07",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_08",
+      "selection": "RANDOM_INDUSTRY_08",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_09",
+      "selection": "RANDOM_INDUSTRY_09",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_10",
+      "selection": "RANDOM_INDUSTRY_10",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_11",
+      "selection": "RANDOM_INDUSTRY_11",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_12",
+      "selection": "RANDOM_INDUSTRY_12",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_13",
+      "selection": "RANDOM_INDUSTRY_13",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_14",
+      "selection": "RANDOM_INDUSTRY_14",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_15",
+      "selection": "RANDOM_INDUSTRY_15",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_16",
+      "selection": "RANDOM_INDUSTRY_16",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_17",
+      "selection": "RANDOM_INDUSTRY_17",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_18",
+      "selection": "RANDOM_INDUSTRY_18",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_19",
+      "selection": "RANDOM_INDUSTRY_19",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_20",
+      "selection": "RANDOM_INDUSTRY_20",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_21",
+      "selection": "RANDOM_INDUSTRY_21",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_22",
+      "selection": "RANDOM_INDUSTRY_22",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_23",
+      "selection": "RANDOM_INDUSTRY_23",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_24",
+      "selection": "RANDOM_INDUSTRY_24",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_25",
+      "selection": "RANDOM_INDUSTRY_25",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_26",
+      "selection": "RANDOM_INDUSTRY_26",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_27",
+      "selection": "RANDOM_INDUSTRY_27",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_28",
+      "selection": "RANDOM_INDUSTRY_28",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_29",
+      "selection": "RANDOM_INDUSTRY_29",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_30",
+      "selection": "RANDOM_INDUSTRY_30",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    },
+    {
+      "id": "RANDOM_INDUSTRY_31",
+      "selection": "RANDOM_INDUSTRY_31",
+      "review_sessions": 20,
+      "retain_rank": 20,
+      "family": "RANDOM_INDUSTRY"
+    }
+  ],
+  "primary_bps": 10,
+  "extra_costs_for_main_and_full": [
+    5,
+    20
+  ],
+  "industry_cap": 2,
+  "rebalance": "KEEP_SHARES",
+  "technical_coverage": "Traded signal close; finite return10, return60 and SMA60 in original frozen homogeneous features.",
+  "peer_coverage": "Count OTHER technically valid native-quality companies in strictly prior-published PIT industry; not filtered K1 peers.",
+  "ranking": "Calculate/calibrate full native K1 first; filter while preserving its order. Never recalibrate after coverage filtering.",
+  "Q1_STRICT": "Original leave-one-out industry-relative R10 ascending, restricted to exact MAIN cohort.",
+  "Q2_RANK_STRICT": "Industry-relative R60 descending on exact MAIN cohort, no positive-trend qualification.",
+  "Q2_QUAL_STRICT": "Original R60>0 and close>SMA60 qualification within MAIN; relative R60 descending.",
+  "Q3_QUAL_STRICT": "Same trend-qualified MAIN subset; relative R10 ascending.",
+  "random_controls": {
+    "seed": 20260907,
+    "count_each": 32,
+    "selection": "Uniform same-date sample from full K1; preserve K1 order.",
+    "size": "Match MAIN total count.",
+    "industry": "Match MAIN per-industry counts exactly.",
+    "interpretation": "Coverage-filter reference distribution, not model-selection candidates; duplicates disclosed; coarse empirical ranks."
+  },
+  "inference": {
+    "pairs": [
+      {
+        "left": "P5_D20_R20",
+        "right": "C1"
+      },
+      {
+        "left": "P5_D20_R20",
+        "right": "FULL_K1"
+      },
+      {
+        "left": "P5_D20_R20",
+        "right": "H00300"
+      },
+      {
+        "left": "P5_D20_R20",
+        "right": "ETF"
+      },
+      {
+        "left": "TECH_ONLY",
+        "right": "FULL_K1"
+      },
+      {
+        "left": "PEER_ONLY",
+        "right": "FULL_K1"
+      },
+      {
+        "left": "P5_D20_R20",
+        "right": "TECH_ONLY"
+      },
+      {
+        "left": "P5_D20_R20",
+        "right": "PEER_ONLY"
+      },
+      {
+        "left": "P5_D20_R20",
+        "right": "Q1_STRICT"
+      },
+      {
+        "left": "P5_D20_R20",
+        "right": "Q2_RANK_STRICT"
+      },
+      {
+        "left": "Q2_QUAL_STRICT",
+        "right": "Q2_RANK_STRICT"
+      },
+      {
+        "left": "Q3_QUAL_STRICT",
+        "right": "Q1_STRICT"
+      }
+    ],
+    "blocks": [
+      30,
+      60
+    ],
+    "repetitions": 5000,
+    "seed": 20260907,
+    "statistic": "252 * mean paired daily net simple returns, first artificial zero omitted.",
+    "correction": "Holm across all 12 pairs separately per block; unavailable pairs remain with p=1.",
+    "cscv": "8 contiguous blocks / all 70 four-block combinations, mean-return selection. Include MAIN, C0/C1, all 34 substantive variants and 11 previous challengers; deduplicate exact daily paths, retain identities.",
+    "dsr": "Exploratory Sharpe deflation for actual current path count and 300/1000 trial assumptions; not lifetime search proof.",
+    "random_statistic": "Fixed MAIN whole-account return percentile; two random families, no selecting their best account."
+  },
+  "migration": "Research/paper only if exact replay and accounting pass, coverage mechanism interpretable and neighborhood not isolated peak. Keep MAIN fixed; no automatic winner replacement. Real-money readiness additionally needs fresh source-complete evidence, position limits and forward execution.",
+  "future": "Any newly reconstructed dates already in the past remain development. No invented post-freeze returns.",
+  "rights_policy": "Unchanged ledger; affected accounts remain blocked until explicit economic policy and source evidence are resolved.",
+  "outcome_informed_development": true,
+  "new_round_outcomes_observed": false,
+  "model_calls": 0,
+  "real_orders": 0,
+  "formal_purchase_enabled": false
+}

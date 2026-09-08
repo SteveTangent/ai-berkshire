@@ -1,0 +1,86 @@
+{
+  "schema": "BerkshireStrategyFusionExecutionScope.v1",
+  "registered_at": "2026-09-06T17:26:22.441328+00:00",
+  "authorization": "User: 好，那就根据之前的判断和计划，现在开始实施. Approved strategy families and comparisons, historical development only.",
+  "source_scope_repair": "Preflight v1 used generic main-board classification, which included B shares. V2 explicitly selects SH 600/601/603/605 and SZ 000/001/002/003 A-share codes. V1 input-only artifacts preserved; no account outcomes existed or informed this repair.",
+  "historical_mainboard_codes": {
+    "SH": [
+      "600",
+      "601",
+      "603",
+      "605"
+    ],
+    "SZ": [
+      "000",
+      "001",
+      "002",
+      "003"
+    ]
+  },
+  "identity": {
+    "upstream_repository": "https://github.com/xbtlin/ai-berkshire.git",
+    "upstream_commit": "58d09b1c825f3531ae3eace7d1216560511520b2",
+    "fork_repository": "https://github.com/SteveTangent/ai-berkshire.git",
+    "fork_commit": "8ae32dfab0eda6ee29a75a5903984260f1f0e274",
+    "workflow_path": "skills/quality-screen.md",
+    "workflow_sha256": "94d6c9fc5b1741a3f4d1738add3261a5cb6295880730f8a87ba0abbf64eb56fc",
+    "adapter_path": "tools/a_share_pit_quality_screen.py",
+    "adapter_sha256": "1e4327685d564f9fdd53dcef6dd718597bd67cb82e511ad1f0858c747c0eb0ad"
+  },
+  "plans": {
+    "docs/evaluation/2026-09-06-berkshire-next-experiment-plan/experiment-registry.json": "1fcd37feaaf87870255daaaecafc08e1c3e5c4a3d0cc14cf8c74c0757413f0ba",
+    "docs/evaluation/2026-09-06-berkshire-next-experiment-plan-v2/matrix-extension.json": "ec584faaab01cd8771f5316d5c969bb3f9dff09859e3bb488d47ad8d6186c0c1"
+  },
+  "protected_files": {
+    "docs/prds/2026-08-31-berkshire-agent-top10-product-architecture.md": "316e3c9647a8187a2689c33c8d64381fb65b39bae7ab6b9896b946850f6f5605",
+    "third_party/ai-berkshire/config/a_share_trade_assistant_recommended_policy.json": "e9b401509f05979ae9e8bbadf54563f4ebd22ed4e1a2d8b8c21a220fa10cea51",
+    "third_party/ai-berkshire/config/a_share_portfolio_parameter_search_20260906_v7.json": "fdb29c7a270d1b7528ad873b86f2dd125f01e36827a8a0be80942db2f2bfdece"
+  },
+  "start": "20200817",
+  "end": "20260317",
+  "liquidation_day": "20260318",
+  "date_reason": "Unchanged full account comparison interval, fixed before new strategy outcomes; no new dates selected by return.",
+  "arms": [
+    "C0",
+    "C1",
+    "C1_Q_MATCH",
+    "Q1",
+    "Q2",
+    "Q3",
+    "X1",
+    "X2",
+    "X3",
+    "X4",
+    "X4_MATCHED_INDUSTRY",
+    "J1",
+    "X4_MATCHED_BREADTH",
+    "J2",
+    "AV0",
+    "AV1"
+  ],
+  "slippage_bps": [
+    5,
+    10
+  ],
+  "primary_slippage_bps": 10,
+  "stress_slippage_bps": [
+    20
+  ],
+  "Q_review_sessions": 20,
+  "Q_retain_rank": 20,
+  "Q_industry_cap": 2,
+  "minimum_other_peers": 5,
+  "minimum_breadth_coverage": 0.95,
+  "new_order_expiry": "One next-session opening attempt. Unfilled entry expires; later new signal may submit again. Exit retries persist.",
+  "A1_amount_definition": "Median of positive amounts, recent 5 (minimum 4) / preceding 20 (minimum 15), inherited exact champion calculator; prior prose 均成交额 is clarified to median, not changed to an arithmetic mean.",
+  "J1_peer_scope": "Other valid same-day U_L members in the PIT industry; minimum five.",
+  "AV_priority": "same 120-session relative strength, liquidity descending and security ID as X4; the anchor episode is consumed on first valid signal even if no cash or fill.",
+  "AV_execution_data": "Raw unadjusted OHLC, same-day traded share volume and amount in CNY; units verified against raw ranges, no guessed conversion.",
+  "price_convention": "Old C0/C1 keep sealed engine/source. New homogeneous Q/X technical ratios use bound qfq values with scale-invariance checks; AV anchors use action-aware raw history. Account execution/valuation always raw.",
+  "quality_daily_policy": "Exact native qualification at each scan; never forward-fill old ten-session quality membership as daily quality.",
+  "benchmark_gate": "CSI300 price comparison is descriptive until total-return and investible ETF coverage passes; missing benchmarks prohibit architecture promotion, not source-valid stock diagnostic calculation.",
+  "outcome_informed_development": true,
+  "real_orders": 0,
+  "model_calls": 0,
+  "formal_purchase_enabled": false
+}

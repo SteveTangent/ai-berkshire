@@ -1,0 +1,101 @@
+{
+  "schema": "BerkshireNeutralSourceExtraction.v1",
+  "purpose": "Move existing neutral source parsing unchanged into the approved fork, without executing an ASV3 runtime. Financial and PIT semantics unchanged; native-share correction retained.",
+  "origins": [
+    {
+      "source": "a_share_v3_ext/services/upstream_berkshire_pit_phase3_export_service.py",
+      "source_sha256": "d2a451c97e68b26ca04ec5b9f60dbd3a8d98d5a519261f1069ddbac341d075d0",
+      "copied_definitions": [
+        "ANCHOR_METRICS",
+        "COMPANY_TYPE_MAP",
+        "FIVE_YEAR_METRICS",
+        "INPUT_SCHEMA",
+        "LONG_WINDOW_METRICS",
+        "MARKET",
+        "METRIC_SPECS",
+        "Phase3ExportError",
+        "SUPPLEMENT_GROUP",
+        "_annual_anchor_and_type",
+        "_build_facts",
+        "_calendar_contract",
+        "_canonical_bytes",
+        "_date_availability",
+        "_decimal",
+        "_decimal_text",
+        "_eligible_financial_rows",
+        "_fact_period_allowed",
+        "_filter_allowed_source_rows",
+        "_freeze_availability",
+        "_iso_date",
+        "_json_default",
+        "_membership_records",
+        "_next_session",
+        "_parse_payload",
+        "_query_calendar_rows",
+        "_query_snapshot_rows",
+        "_query_symbol_api",
+        "_receipt",
+        "_record_hash",
+        "_security_record",
+        "_selected_source_slice_task_row_set",
+        "_sha256",
+        "_share_snapshot",
+        "_share_snapshots",
+        "_source_coordinates",
+        "_source_row",
+        "_task_receipts",
+        "_use_rows",
+        "_validate_source_row_integrity"
+      ]
+    },
+    {
+      "source": "a_share_v3_ext/services/upstream_berkshire_pit_phase4b_export_service.py",
+      "source_sha256": "92a93239e643e702c9ee5d3f3eb195ec472bb5c58639868999346304cb78c165",
+      "copied_definitions": [
+        "_prepare_freeze_material",
+        "_unknown_annual_anchor"
+      ]
+    },
+    {
+      "source": "scripts/export_upstream_berkshire_candidate_validation_strict_input_smoke.py",
+      "source_sha256": "6b7cffc291c068a555a7b671b26240b8ecdb30c4f135437273a9f7192be5de91",
+      "copied_definitions": [
+        "CONFIG_PATH",
+        "FORK",
+        "OUTPUT_ROOT",
+        "ROOT",
+        "STATUS_PATH",
+        "StrictInputSmokeError",
+        "TASK_STATE_COLUMNS",
+        "_allowed_task_ids",
+        "_daily_basic_rows",
+        "_effective_universe",
+        "_file_sha256",
+        "_load_adapter",
+        "_load_config",
+        "_minus_years",
+        "_native_share_snapshots",
+        "_read_object",
+        "_replace_legacy_share_selection",
+        "_require",
+        "_rows_at_edge",
+        "_screen_missingness",
+        "_sha256",
+        "_synthetic_manifest",
+        "_task_state",
+        "_validate_hashed_object",
+        "_verify_current_strategy_identity",
+        "run_loaded"
+      ]
+    }
+  ],
+  "explicit_amendments": [
+    "repository root location",
+    "fork-local imports only",
+    "identity guard permits approved working-tree extension while verifying exact base and unchanged native adapter/workflow"
+  ],
+  "outputs": {
+    "a_share_portfolio_neutral_material.py": "8401b8b8129b7849ff120261e04b2a5a4a7c2145d32ff3622a476ddb1f44f4a2",
+    "a_share_portfolio_neutral_pit.py": "03a0827e995a3731b7e03549ba0dfe1b43347ba716a84b60f6b64246da9adbcf"
+  }
+}

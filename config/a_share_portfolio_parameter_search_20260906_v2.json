@@ -1,0 +1,79 @@
+{
+  "schema": "BerkshirePortfolioParameterSearch.v1",
+  "experiment_id": "parameter-search-20260906-v2",
+  "report_directory": "2026-09-06-berkshire-parameter-search-v2",
+  "authorization": "User explicitly requested parameter search on review cadence, retention ranks and prior small portfolio parameters, executable scripts, A-share/community research and a written implementation recommendation on 2026-09-06. This supersedes the prior no-parameter-search restriction only within this separate registered development experiment.",
+  "grid": {
+    "review_sessions": [
+      10,
+      20,
+      30
+    ],
+    "retain_rank": [
+      10,
+      15,
+      20,
+      30,
+      40
+    ],
+    "industry_cap": [
+      null,
+      2
+    ],
+    "rebalance": [
+      "TARGET",
+      "BAND_2PP",
+      "KEEP_SHARES",
+      "NO_LOSS_TOPUP"
+    ]
+  },
+  "new_entry_rank": 10,
+  "maximum_positions": 10,
+  "new_position_target": "0.10",
+  "rebalance_band_absolute_weight": "0.02",
+  "primary_slippage_bps": [
+    5,
+    10
+  ],
+  "shortlist_stress_slippage_bps": 20,
+  "selection": {
+    "initial_training_start": "20200817",
+    "annual_training_cutoffs": [
+      "20221231",
+      "20231231",
+      "20241231",
+      "20251231"
+    ],
+    "metric": "min(own worst-cost Calmar, median of worst-cost Calmar over own and adjacent retention-rank values with all other parameters fixed)",
+    "calmar": "calendar-day CAGR divided by max(abs(maximum drawdown), 0.01); cash interest and risk-free rate are zero",
+    "eligibility": "positive cumulative net return at both 5 and 10 bps, and positive robustness score; otherwise no eligible parameter and hold cash in the adaptive simulation",
+    "tie_breakers": [
+      "lower 10-bps drawdown",
+      "lower 10-bps turnover",
+      "stable parameter id"
+    ],
+    "recommended_candidate": "selection using only data through 2025-12-31; 2026 outcomes cannot change this selected identity",
+    "full_period_winner": "report separately as retrospective maximum net return, never relabel it the validated recommendation",
+    "walk_forward": "carry one real account without cash/share resets; use baseline I through 2022; update chosen parameters on the first frozen review-grid date of each year 2023 onward, using only the preceding December cutoff; trades occur on global cadence dates, not immediately merely because a calendar year changed",
+    "shortlist": "union of all four annual training selections, full-period maximum-return parameter at 5 bps, full-period robustness selection, and original I; no more than seven distinct settings",
+    "phase_sensitivity": "shortlist: all nonzero offsets of the existing ten-session source grid within the chosen 20/30-session cadence, at both primary costs; common full-period endpoints, initial cash until first offset review",
+    "multiplicity_check": "joint centered circular moving-block bootstrap of all 120 paired ten-session return series versus I; maximum mean statistic, block lengths 3 and 6, 3000 resamples, seed 20260906; no claim to cover earlier project searches"
+  },
+  "fixed_boundaries": [
+    "Reuse the original 135 frozen K1 Top40 rankings and unchanged PIT quality eligibility; no selector-factor weight or financial-threshold search in this batch.",
+    "Review cadence is not a minimum holding time, and retention rank is not a day count.",
+    "Always measure the same 135 nonoverlapping ten-session return windows regardless of trade review cadence; the 20-session run ends with a truncated final holding interval at the common cutoff.",
+    "No industry blacklist chosen from losses, no news inferred retrospectively, no same-close signal/fill, no ASV3 runtime, paid models or real orders.",
+    "No mutation of any sealed prior candidates, raw outcomes, reports, current PRD or recommended production/research policy.",
+    "All results are development research. Chronological calibration is not a claim that the market periods were previously unseen by this project.",
+    "Material source/settlement gaps block comparison until repaired with a new source-bound version; never discard a failing parameter because its data are inconvenient."
+  ],
+  "raw_data_binding": {
+    "path": "local/parameter-search-source-amendment-20260906/raw-outcomes-amended-v2.json.gz",
+    "file_sha256": "fb1d0fed5de761f90c29ba041407334d3c0d8b59e66c41f51725b1defb89ce22",
+    "payload_sha256": "9f0d3a19cbfbf2f2e6347ce61cae035525912016c8db50828cbf6c81f0558353",
+    "receipt_path": "local/parameter-search-source-amendment-20260906/receipt-v2.json",
+    "receipt_file_sha256": "0163ef28d4f5f9f9aa7ed945f4c6fd99ec520cf68049cbe554a4faccde83ed2c"
+  },
+  "source_amendment": "Two issuer-bound settlement repairs after original attempt: 80 completed accounts and 160 preserved failures. Grid and predeclared selection algorithm unchanged. No parameter chosen from the incomplete first attempt."
+}

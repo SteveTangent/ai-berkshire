@@ -1,0 +1,45 @@
+{
+  "schema": "BerkshireTenSessionCompanyActionSupplements.v1",
+  "status": "SOURCE_BOUND_SETTLEMENT_ONLY",
+  "expected_input_payload_sha256": "5431c615dced1bc7d3b21ee89555d69dcab09083feddb08b95c650221a0badfb",
+  "source_files": [
+    {
+      "path": "local/ten-session-portfolio-20260905/outcome-source-evidence/603337-20240709.pdf",
+      "file_sha256": "8a8b5b3cbb4274a42d44cd89cdbfc353fd68bea669c0d619a763e477c0b4261f",
+      "source_url": "https://static.cninfo.com.cn/finalpage/2024-07-03/1220521086.PDF"
+    }
+  ],
+  "records": [
+    {
+      "ts_code": "603337.SH",
+      "ex_date": "20240709",
+      "raw_row_sha256": "1df3f19bb0aad98580d7a7c289890337423cc04a50edd775ec53d4b66bbabf06",
+      "evidence": {
+        "ts_code": "603337.SH",
+        "ex_date": "20240709",
+        "raw_row_sha256": "1df3f19bb0aad98580d7a7c289890337423cc04a50edd775ec53d4b66bbabf06",
+        "source_sha256": "8a8b5b3cbb4274a42d44cd89cdbfc353fd68bea669c0d619a763e477c0b4261f",
+        "cash_div_tax": "0.5",
+        "stk_div": "0.000000",
+        "stk_bo_rate": "0.000000",
+        "stk_co_rate": "0",
+        "reference_cash_div_tax": "0.4793",
+        "reference_stk_div": "0"
+      },
+      "source_reading": {
+        "pages": [
+          1,
+          2,
+          3
+        ],
+        "actual_cash_per_share": "0.5",
+        "ex_reference_cash_per_share": "0.4793",
+        "basis": "Issuer explicitly states differential distribution: 464412075 participating shares / 484419031 total shares * 0.50. Record 20240708; ex and payment 20240709."
+      }
+    }
+  ],
+  "raw_prices_changed": false,
+  "raw_dividend_rows_changed": false,
+  "candidate_membership_changed": false,
+  "return_based_policy_tuning": false
+}

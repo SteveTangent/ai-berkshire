@@ -1,0 +1,11 @@
+{
+  "schema": "BerkshireLeaderIncrementContract.v1",
+  "status": "DEVELOPMENT_CANDIDATE_NOT_PRODUCTION_DEFAULT",
+  "hypothesis": "The existing leader reselects long-term quality inside an already quality-qualified pool without demonstrating incremental evidence for the primary 60-session research objective.",
+  "single_intervention": "Explicit incremental-evidence responsibility relative to the frozen K3 reference; same facts, five reports, model, schema and capacity.",
+  "instruction": "本轮只改变负责人的比较责任。以60个交易日为主要研究观察期，30/90/120日为辅助，长期质量仍是背景。下方reference_company_ids是同一冻结K3范围的原始Top10参考集合，不是买入名单或强制答案；你仍独立决定唯一有序Top10，可以不足额。先解释已有质量准入之外的近期增量，再决定是否偏离参考集合。四柱更强、长期ROE更高、估值更低或一般性行业担忧，本身不证明未来60日的相对优势；缺少公司级公告/新闻时不得把政策、复苏、催化等假设提升为已知事实。每个参考集合之外的入选，公司analysis或ranking.reason必须明确比较至少一家未入选参考公司，用它们的匿名C编号和各自可见事实ID说明取舍、增量依据以及反证；若依据仍只是长期风格偏好，明确承认尚无短中期增量证据，并据此审慎决定是否替换。高60/120日同池涨幅分位只说明相对强度，不能单凭此宣称绝对过度延伸、衰竭或必然反转；这些判断须有其他可见结构事实，缺失就说明未知。上述要求不新增评分、替换数量上限、硬否决或自动照抄名单；不得新造指标、联网、利用训练记忆补缺或访问结果。保持全40家公司覆盖与原JSON结构、事实引用和完整性要求。",
+  "replacement_limit": null,
+  "new_champion_factors": 0,
+  "model_id": "deepseek-v4-flash",
+  "formal_purchase_enabled": false
+}
