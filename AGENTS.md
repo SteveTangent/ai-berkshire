@@ -3,6 +3,24 @@
 This repository contains investment research workflows, reports, and shared
 validation tools. Keep compatibility with both Claude Code and Codex users.
 
+## Current A-share Fork Strategy
+
+The user-adopted A-share default is **同衡 v1 (Tongheng)**, historical
+common-coverage K1 `C1_Q_MATCH` / `P5_D20_R20`. Read
+`config/a_share_trade_assistant_recommended_policy.json` and its immutable
+`config/strategies/tongheng-v1.json` before current strategy work. See
+`docs/TONGHENG.md` for exact identity, rules and verification commands.
+
+Full native K1 calibration precedes the coverage filter. The approved rule is
+five other technically valid native-quality industry peers, twenty-session
+holding reviews, ten-session reports, Top10 entry / Top20 retention, two
+selected stocks per industry, and KEEP_SHARES. Five-role research is optional
+explanation and counterevidence; frozen historical skills keep their identity.
+This is the primary research/paper architecture, not proven stable Alpha or a
+real-order authorization. No ASV3 runtime or discretionary Agent override.
+Historical source runners retain their original commit checks; use the current
+release preflight and a new bound manifest for a new source batch.
+
 ## Project Layout
 
 - `skills/*.md`: Claude Code slash-command source files.

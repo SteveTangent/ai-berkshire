@@ -1,0 +1,249 @@
+{
+  "schema": "BerkshireFrozenStrategy.v1",
+  "strategy_id": "TONGHENG_K1_V1",
+  "display_name": "同衡 v1",
+  "frozen_at": "2026-09-08",
+  "status": "USER_ADOPTED_PRIMARY_RESEARCH_AND_PAPER_ARCHITECTURE",
+  "historical_aliases": [
+    "C1_Q_MATCH",
+    "P5_D20_R20"
+  ],
+  "formal_purchase_enabled": false,
+  "real_orders_enabled": false,
+  "asv3_runtime_allowed": false,
+  "identity": {
+    "upstream_url": "https://github.com/xbtlin/ai-berkshire",
+    "upstream_commit": "58d09b1c825f3531ae3eace7d1216560511520b2",
+    "research_baseline_commit": "5d4e653a6363babf4e30fe5f8381ba6cccf1f85a",
+    "original_execution_commit": "8ae32dfab0eda6ee29a75a5903984260f1f0e274",
+    "allowed_origins": [
+      "git@github.com:SteveTangent/ai-berkshire.git",
+      "https://github.com/SteveTangent/ai-berkshire.git",
+      "ssh://git@github.com/SteveTangent/ai-berkshire.git"
+    ]
+  },
+  "eligibility": {
+    "native_quality_statuses": [
+      "PASS_STRICT",
+      "REVIEW_EXEMPT"
+    ],
+    "native_history_policy": "native_available_listing_history",
+    "native_ebit_basis": "profit_plus_disclosed_interest",
+    "ranking": "Calibrate full native K1 Common5 first; bottleneck, median, stable symbol tie-break. Filter without recalibration.",
+    "coverage": "Traded close and finite return10/return60/SMA60; at least five OTHER technically valid native-quality peers in strictly prior-published PIT industry. Peer references need not be K1-rankable.",
+    "minimum_other_peers": 5,
+    "missing_evidence": "UNKNOWN or block; no fabricated values, legacy rankings or fallback."
+  },
+  "execution": {
+    "selection": "P5",
+    "review_sessions": 20,
+    "retain_rank": 20,
+    "industry_cap": 2,
+    "rebalance": "KEEP_SHARES"
+  },
+  "portfolio": {
+    "report_interval_sessions": 10,
+    "new_entry_rank_limit": 10,
+    "maximum_positions": 10,
+    "new_position_target_weight": "0.10",
+    "capital_reference_cny": "100000",
+    "lot_size": 100,
+    "leverage": false,
+    "holding_priority": "Retained holdings in current Top20 rank order, then new names from current Top10; cap two selected names per industry, no lower-ranked filler.",
+    "existing_positions": "Preserve share lots; no routine top-up or trim to 10%. Ranking exits queue for next tradable open.",
+    "industry_cap_scope": "Target selection count, not a 20% weight cap or a guarantee on actual holdings during blocked exits.",
+    "execution": "Signal after close, earliest next open; cash remains for failed buys and failed sells retain exposure. Final liquidation reported separately.",
+    "primary_slippage_bps_per_side": 10,
+    "cost_sensitivity_bps_per_side": [
+      5,
+      20
+    ],
+    "entry_filter": false,
+    "trend_exit": false,
+    "pyramiding": false,
+    "agent_trade_override": false
+  },
+  "responsibilities": {
+    "ranking_owner": "deterministic K1 and common coverage",
+    "action_owner": "frozen selection and account rules inside approved fork",
+    "optional_agent": "source-bound explanation and counterevidence; no discretionary rank, sizing or action override"
+  },
+  "evidence_scope": "Outcome-informed historical development. Recent-date reconstruction starts from fresh cash and is not continuous or forward OOS. No stable Alpha or brokerage return claim.",
+  "account_policy_path": "config/a_share_ten_session_portfolio_policy.json",
+  "capital_protocol_path": "config/a_share_top10_k3_agent_reserved20_capital_protocol_supplemented.json",
+  "current_entry": "tools/a_share_tongheng.py",
+  "call_path": [
+    "tools/a_share_pit_quality_screen.py:evaluate_company",
+    "tools/a_share_k3_universe_ablation.py:_calibrate",
+    "tools/a_share_post_screen_selector_ablation.py:_rank_rows",
+    "tools/a_share_coverage_prepare.py:cohorts (frozen historical reference)",
+    "tools/a_share_fusion_signals.py:buffered_targets",
+    "tools/a_share_portfolio_parameter_search.py:SearchAccount.review_parameters",
+    "tools/a_share_coverage_run.py:simulate",
+    "tools/a_share_ten_session_portfolio.py:Account"
+  ],
+  "implementation_bindings": {
+    "tools/a_share_alpha.py": "43e6b9ec308fe07bb2f5b77da2f6cca56f0f2cdff14882b11cb8c67e92381378",
+    "tools/a_share_candidate_event_study.py": "bfd3ab75b7a205c3223745bdc5c6c5a1388a7b70d76401964a909c2f76fa42cc",
+    "tools/a_share_champion_learning_reconstruction.py": "63c876375d2d6633bbc304768eadf6beccd9d948b922cbaf41efb2590be3de35",
+    "tools/a_share_coverage_prepare.py": "3b4e8520ecea31ee7d2cd2a973b83cd336813320c56d62e20414ca01008f4a95",
+    "tools/a_share_coverage_run.py": "7d85efccbd37915bc6119af1975f270ff50dc53e547bbbfed98bfdb4cd89fff0",
+    "tools/a_share_flash_host.py": "3f128b048027f9771baa38176ea9dcada560aebe070bd8fd55b60b44bdbdb187",
+    "tools/a_share_fusion_account.py": "803bd21218ad1a9e7f60742e4d945c9babda4022f33aa732fd98bf94c833db5b",
+    "tools/a_share_fusion_evidence.py": "96f122c8003fa038e07a6bd15901ea88276673a645890c6d5c80750e4e8f3504",
+    "tools/a_share_fusion_prepare.py": "59d49c7c3a3b2f0d5d1756c3c50a976329b80d82f801ae5b0475db045570a375",
+    "tools/a_share_fusion_run.py": "80199a2bc60a51cf30551ab6a559faf76c2fa2f34af5bf77a1e794f13fff2e23",
+    "tools/a_share_fusion_signals.py": "4a4cf935d777fff60095a0dc94994715b7951ec9ec9107d68964dd952026b011",
+    "tools/a_share_k3_universe_ablation.py": "3a909663740b6c55863c83766b52a5400252b8f2ffbaef1c6cfaca2e8c2b0990",
+    "tools/a_share_pit_quality_screen.py": "1e4327685d564f9fdd53dcef6dd718597bd67cb82e511ad1f0858c747c0eb0ad",
+    "tools/a_share_portfolio_analyze.py": "ccfce8caae3402ea4c25fbb36b94ab28627c9c9d6519013362565b0ac3051da7",
+    "tools/a_share_portfolio_finalize.py": "eab6d544747bd0451107a97d322812dd81666237ade80e27d15367d30cf03825",
+    "tools/a_share_portfolio_io.py": "3aaea01a579036becfa021ae397c76d7b133cfe501f8f2a489e9f26883f9e45c",
+    "tools/a_share_portfolio_neutral_material.py": "8401b8b8129b7849ff120261e04b2a5a4a7c2145d32ff3622a476ddb1f44f4a2",
+    "tools/a_share_portfolio_neutral_pit.py": "03a0827e995a3731b7e03549ba0dfe1b43347ba716a84b60f6b64246da9adbcf",
+    "tools/a_share_portfolio_parameter_search.py": "4b1da788d229fb933039f7765e8917824840ffa25114361c33139ec5ef3ee169",
+    "tools/a_share_portfolio_prepare.py": "06a0954cd00bfbc480efbf2c419fd190ecc35bee91ae331f8bde8206231ff53f",
+    "tools/a_share_portfolio_run.py": "6e6c86f336919a535434a88fa81f77ec8a2b64fae011c3533461cddaed2e5bc7",
+    "tools/a_share_portfolio_source_export.py": "ac6c332dcad9399a088ba752e5b612b9e9c6c2ed593a3dd2fbbc8480a4e21230",
+    "tools/a_share_portfolio_validation_diagnostics.py": "8405f0d5559b2bb68d84c334e69b8c226f6e20e5a852d75f02be8d9551d8ef2f",
+    "tools/a_share_portfolio_verify.py": "58ffdaaf40d76cdf4541f28c53be0259376807814dfb6ac984ceb1c66200db3e",
+    "tools/a_share_post_screen_selector_ablation.py": "d87c4538d3998ba713ea5f0e51a3a5a3c408418166663483560c28d2cfcc86b8",
+    "tools/a_share_research_data.py": "906dd028bf658de11aa1293782c46ba23018d705e8dfa5442c6f13a33229c1b6",
+    "tools/a_share_research_output.py": "c25f21e93af11c00e211663ea5e545a39948309401a0ac02d9c9e3ebe1c84ba0",
+    "tools/a_share_structured_research.py": "0333eabb3e4251589ca70b995345baf4aa4b1c6ac40a5eab5956b770c6802823",
+    "tools/a_share_ten_session_portfolio.py": "afe3d743f4915197bd979c8c2fe6a127ebeeac79984b6998f5d66713c4a12dc4",
+    "tools/a_share_tongheng.py": "d7cfc5f5e83f8a9e555dd2f319e5f42f1b6f512bd2c361f5f5a8c4cc4447932a",
+    "tools/a_share_top10_research.py": "b6747b172b87b311237d7318c5efe25b70f90861da3c0f6bf0b2c22a38160804",
+    "tools/financial_rigor.py": "4ebfaab16588b8f18faa9f5689222d3e2d5749b9464afd73143d35737217856e",
+    "config/a_share_ten_session_portfolio_policy.json": "94513a52712fd25963a19b08f30b0a5d908d8bc9256b984335d7be06c3cee221",
+    "config/a_share_top10_k3_agent_reserved20_capital_protocol_supplemented.json": "b19c4c41229bf7e6538538f1c0a3bcda265e19cee64e17b58231c3584c8bcfc4",
+    "config/a_share_post_screen_selector_ablation_policy.json": "a86d70484b9706c48a74f4068c44dcd1e014fec120cb629f242bdd4b53cf6d2e",
+    "skills/quality-screen.md": "94d6c9fc5b1741a3f4d1738add3261a5cb6295880730f8a87ba0abbf64eb56fc",
+    "config/a_share_common_coverage_validation_20260907_v1.json": "bc03d047ca59ab87ee3bf65facb059a44e63bb22fadd2f9c5aa992a95d2f5bc8"
+  },
+  "historical_replay_cases": [
+    {
+      "id": "old-5bps",
+      "historical_arm": "P5_D20_R20",
+      "bps": 5,
+      "dates": {
+        "start": "20200817",
+        "end": "20260317",
+        "liquidation_day": "20260318"
+      },
+      "raw_path": "local/common-coverage-20260907-v1/raw-inputs.json.gz",
+      "signal_path": "local/common-coverage-20260907-v1/signals.json.gz",
+      "feature_path": "local/strategy-fusion-20260907-v2/features.npz",
+      "feature_metadata_path": "local/strategy-fusion-20260907-v2/market-manifest.json.gz",
+      "result_path": "local/common-coverage-20260907-v1/results/P5_D20_R20-5bps.json.gz",
+      "bindings": {
+        "local/common-coverage-20260907-v1/raw-inputs.json.gz": "d602b265f85cee5cf105f33974f9b683ce071f5dd8ef2475bf8a663164afbbe2",
+        "local/common-coverage-20260907-v1/signals.json.gz": "76994f6b5890919181db44f688b4b0a52641a2b9bd36507912dc51b49b582b89",
+        "local/strategy-fusion-20260907-v2/features.npz": "7acfad38f775e562981a62071de5ceb370cd84482134b57fbc87c254443a7c00",
+        "local/strategy-fusion-20260907-v2/market-manifest.json.gz": "20f181401bf0b576c923edc4b8b1bed7cec2cd66fc1f1dbc5026dec091cb1fc2",
+        "local/common-coverage-20260907-v1/results/P5_D20_R20-5bps.json.gz": "ebb031826c4388ac660d255456a8b6f5f872327996051f3f0a66809f02e862c5",
+        "local/common-coverage-20260907-v1/account-registration.json": "c749221543acbaeedc9c749d49cb0618a2ffebf6950fcba3ac223aed4154555d"
+      }
+    },
+    {
+      "id": "old-10bps",
+      "historical_arm": "P5_D20_R20",
+      "bps": 10,
+      "dates": {
+        "start": "20200817",
+        "end": "20260317",
+        "liquidation_day": "20260318"
+      },
+      "raw_path": "local/common-coverage-20260907-v1/raw-inputs.json.gz",
+      "signal_path": "local/common-coverage-20260907-v1/signals.json.gz",
+      "feature_path": "local/strategy-fusion-20260907-v2/features.npz",
+      "feature_metadata_path": "local/strategy-fusion-20260907-v2/market-manifest.json.gz",
+      "result_path": "local/common-coverage-20260907-v1/results/P5_D20_R20-10bps.json.gz",
+      "bindings": {
+        "local/common-coverage-20260907-v1/raw-inputs.json.gz": "d602b265f85cee5cf105f33974f9b683ce071f5dd8ef2475bf8a663164afbbe2",
+        "local/common-coverage-20260907-v1/signals.json.gz": "76994f6b5890919181db44f688b4b0a52641a2b9bd36507912dc51b49b582b89",
+        "local/strategy-fusion-20260907-v2/features.npz": "7acfad38f775e562981a62071de5ceb370cd84482134b57fbc87c254443a7c00",
+        "local/strategy-fusion-20260907-v2/market-manifest.json.gz": "20f181401bf0b576c923edc4b8b1bed7cec2cd66fc1f1dbc5026dec091cb1fc2",
+        "local/common-coverage-20260907-v1/results/P5_D20_R20-10bps.json.gz": "e5ca3c2796fc3057fa36c5ef0d5e8f3d9d174eb44425a315a4ef5f3646ecc472",
+        "local/common-coverage-20260907-v1/account-registration.json": "c749221543acbaeedc9c749d49cb0618a2ffebf6950fcba3ac223aed4154555d"
+      }
+    },
+    {
+      "id": "old-20bps",
+      "historical_arm": "P5_D20_R20",
+      "bps": 20,
+      "dates": {
+        "start": "20200817",
+        "end": "20260317",
+        "liquidation_day": "20260318"
+      },
+      "raw_path": "local/common-coverage-20260907-v1/raw-inputs.json.gz",
+      "signal_path": "local/common-coverage-20260907-v1/signals.json.gz",
+      "feature_path": "local/strategy-fusion-20260907-v2/features.npz",
+      "feature_metadata_path": "local/strategy-fusion-20260907-v2/market-manifest.json.gz",
+      "result_path": "local/common-coverage-20260907-v1/results/P5_D20_R20-20bps.json.gz",
+      "bindings": {
+        "local/common-coverage-20260907-v1/raw-inputs.json.gz": "d602b265f85cee5cf105f33974f9b683ce071f5dd8ef2475bf8a663164afbbe2",
+        "local/common-coverage-20260907-v1/signals.json.gz": "76994f6b5890919181db44f688b4b0a52641a2b9bd36507912dc51b49b582b89",
+        "local/strategy-fusion-20260907-v2/features.npz": "7acfad38f775e562981a62071de5ceb370cd84482134b57fbc87c254443a7c00",
+        "local/strategy-fusion-20260907-v2/market-manifest.json.gz": "20f181401bf0b576c923edc4b8b1bed7cec2cd66fc1f1dbc5026dec091cb1fc2",
+        "local/common-coverage-20260907-v1/results/P5_D20_R20-20bps.json.gz": "893640560d6c71b6a3287e098fbd87db3bdf2f15e1283233bf0a59175bc75f1f",
+        "local/common-coverage-20260907-v1/account-registration.json": "c749221543acbaeedc9c749d49cb0618a2ffebf6950fcba3ac223aed4154555d"
+      }
+    },
+    {
+      "id": "recent-10bps",
+      "historical_arm": "MAIN_NEW_START",
+      "bps": 10,
+      "dates": {
+        "start": "20260317",
+        "end": "20260813",
+        "liquidation_day": "20260814"
+      },
+      "raw_path": "local/common-coverage-20260907-v1/extension-v2/raw-account-inputs.json.gz",
+      "signal_path": "local/common-coverage-20260907-v1/extension-v2/signals.json.gz",
+      "feature_path": "local/common-coverage-20260907-v1/extension-v2/features.npz",
+      "feature_metadata_path": "local/common-coverage-20260907-v1/extension-v2/signals.json.gz",
+      "result_path": "local/common-coverage-20260907-v1/extension-v2/results/MAIN_NEW_START-10bps.json.gz",
+      "bindings": {
+        "local/common-coverage-20260907-v1/extension-v2/raw-account-inputs.json.gz": "90aec9c42b11f270196a935d606b54366dda9f167aeee0ed5b1589f1aa95959c",
+        "local/common-coverage-20260907-v1/extension-v2/signals.json.gz": "0403ef532592271a2dc0b63c0620a7fb39d7776d3c1261854110a5ee0ecd5653",
+        "local/common-coverage-20260907-v1/extension-v2/features.npz": "1651143af003595a42c9bd047cd549c2604e6aad6d4c21582ef8ea0bf4d096a3",
+        "local/common-coverage-20260907-v1/extension-v2/results/MAIN_NEW_START-10bps.json.gz": "d2de9a16cb30624a26be8a59a95cc58be89a9502965043b017ca7e176a6e8d58",
+        "local/common-coverage-20260907-v1/extension-v2/account-registration.json": "978c085d14ddeff4aa712d1b4f8521e888b03b47437da819c5b466c57a0fde27",
+        "local/common-coverage-20260907-v1/extension-v2/registration.json": "4e95e37146fa59c51a593dfc9a8a9ec9d75ae2cc0a57bfb9a9f0ddbeb7da11f2",
+        "local/common-coverage-20260907-v1/extension-v2/account-source-plan.json": "d7bb2a15e54a2bf6ef0285e6560e02e8c0fd6550a4e68b3a61c5f7cb9ea11809"
+      }
+    },
+    {
+      "id": "recent-20bps",
+      "historical_arm": "MAIN_NEW_START",
+      "bps": 20,
+      "dates": {
+        "start": "20260317",
+        "end": "20260813",
+        "liquidation_day": "20260814"
+      },
+      "raw_path": "local/common-coverage-20260907-v1/extension-v2/raw-account-inputs.json.gz",
+      "signal_path": "local/common-coverage-20260907-v1/extension-v2/signals.json.gz",
+      "feature_path": "local/common-coverage-20260907-v1/extension-v2/features.npz",
+      "feature_metadata_path": "local/common-coverage-20260907-v1/extension-v2/signals.json.gz",
+      "result_path": "local/common-coverage-20260907-v1/extension-v2/results/MAIN_NEW_START-20bps.json.gz",
+      "bindings": {
+        "local/common-coverage-20260907-v1/extension-v2/raw-account-inputs.json.gz": "90aec9c42b11f270196a935d606b54366dda9f167aeee0ed5b1589f1aa95959c",
+        "local/common-coverage-20260907-v1/extension-v2/signals.json.gz": "0403ef532592271a2dc0b63c0620a7fb39d7776d3c1261854110a5ee0ecd5653",
+        "local/common-coverage-20260907-v1/extension-v2/features.npz": "1651143af003595a42c9bd047cd549c2604e6aad6d4c21582ef8ea0bf4d096a3",
+        "local/common-coverage-20260907-v1/extension-v2/results/MAIN_NEW_START-20bps.json.gz": "2ef64721eafff03a538d0b9d8d23155c46ebfe5c4944a31c4118c281fde9d3c5",
+        "local/common-coverage-20260907-v1/extension-v2/account-registration.json": "978c085d14ddeff4aa712d1b4f8521e888b03b47437da819c5b466c57a0fde27",
+        "local/common-coverage-20260907-v1/extension-v2/registration.json": "4e95e37146fa59c51a593dfc9a8a9ec9d75ae2cc0a57bfb9a9f0ddbeb7da11f2",
+        "local/common-coverage-20260907-v1/extension-v2/account-source-plan.json": "d7bb2a15e54a2bf6ef0285e6560e02e8c0fd6550a4e68b3a61c5f7cb9ea11809"
+      }
+    }
+  ],
+  "change_policy": "Do not edit this version in place after release. Create a new challenger/version, preregister changed rules, run independent comparison, and obtain architecture adoption before moving the current pointer. Engineering-equivalent repairs must preserve replay parity.",
+  "prior_current_policy": {
+    "path": "config/history/a_share_trade_assistant_recommended_policy-20260906.json",
+    "sha256": "e9b401509f05979ae9e8bbadf54563f4ebd22ed4e1a2d8b8c21a220fa10cea51"
+  },
+  "publication": "Code and hash bindings are public in the fork; raw local evidence is preserved privately and is required only for replay. verify works without local market data."
+}

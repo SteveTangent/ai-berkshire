@@ -4,6 +4,8 @@
 
 # AI Berkshire - AI 时代的价值投资研究框架
 
+> 本 fork 的 A 股当前主策略为 **[同衡 v1](docs/TONGHENG.md)**：原生质量筛选、共同覆盖 K1 与冻结持仓规则。它是研究与模拟主框架，尚未证明稳定 Alpha。下文保留的上游实盘业绩属于原作者记录，不是同衡回测或本 fork 的实盘收益。
+
 > "Price is what you pay, value is what you get." — Warren Buffett
 >
 > 用 AI 重新定义投资研究的深度与效率。
